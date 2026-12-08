@@ -58,15 +58,17 @@ jobs:
           JOBS: '2'
         run: bash engine/qemu/build-pixman-android.sh
 
-      - name: Build libffi for Android ARM64
-        env:
-          JOBS: '2'
-        run: bash engine/qemu/build-libffi-android.sh
-
+      # Keep PCRE2 before libffi so its independent Android build is still
+      # exercised even if the libffi Autotools bootstrap fails.
       - name: Build PCRE2 for Android ARM64
         env:
           JOBS: '2'
         run: bash engine/qemu/build-pcre2-android.sh
+
+      - name: Build libffi for Android ARM64
+        env:
+          JOBS: '2'
+        run: bash engine/qemu/build-libffi-android.sh
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

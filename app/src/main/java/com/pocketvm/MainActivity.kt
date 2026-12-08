@@ -151,8 +151,7 @@ private fun Dashboard(modifier: Modifier = Modifier, onCreateVm: () -> Unit) {
             ) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Get started", color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp)
-                    Text("Create your first
-virtual machine", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Create your first\nvirtual machine", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                     Text("Set up a guest operating system and run it locally on your device.", color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp)
                     Button(onClick = onCreateVm, shape = RoundedCornerShape(12.dp)) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))

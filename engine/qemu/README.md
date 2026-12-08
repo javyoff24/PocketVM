@@ -109,3 +109,8 @@ bash engine/qemu/build-pcre2-android.sh
 The script checks out immutable upstream tag commit `6ae58beca071f13ccfed31d03b3f479ab520639b`, uses the official Android NDK CMake toolchain for arm64-v8a / API 26, and builds only the 8-bit static library with PIC. 16-bit, 32-bit, JIT, pcre2grep, and tests are disabled to keep the dependency focused. It verifies `libpcre2-8.a` and `libpcre2-8.pc` in the Android prefix. CI runs this after libffi.
 
 With Pixman, libffi, and PCRE2 build recipes in place, the declared GLib prerequisites now have Android-target build entry points. The GLib build script can be attempted next, but must be validated by CI before it is treated as complete. The QEMU Android/Bionic host-port patch set and remaining dependencies are still outstanding; no bootable QEMU binary is produced by this part.
+
+
+### CI correction — libffi build is not passing yet
+
+The first full libffi CI attempt reached the libffi bootstrap step and failed during Autoconf with `possibly undefined macro: LT_SYS_SYMBOL_USCORE`. Pixman completed successfully in that same run. Therefore libffi must **not** be considered built yet. The bootstrap/toolchain issue needs a separate fix before GLib can run; PCRE2's build can be validated independently.

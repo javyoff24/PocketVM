@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketvm.vm.QemuEngine
+import com.pocketvm.vm.QemuForegroundService
 import com.pocketvm.vm.VirtualDiskRepository
 import com.pocketvm.vm.VirtualMachine
 import com.pocketvm.vm.VirtualMachineRepository
@@ -172,11 +173,14 @@ private fun PocketVmApp() {
         when (selectedTab) {
             0 -> Dashboard(machines, engineStatus.message, engineStatus.hostAbi, Modifier.padding(padding),
                 { showCreateDialog = true },
-                { notice = if (engineStatus.available) {
-                    "QEMU was detected, but VM process launching is not enabled yet."
-                } else {
-                    "QEMU engine is not installed in this APK yet. Your VM configuration is saved."
-                } },
+                { vm ->
+                    runCatching {
+                        QemuForegroundService.start(context, vm.id)
+                        notice = "VM start request sent. PocketVM will check the QEMU engine and virtual disk, then show its status in a notification."
+                    }.onFailure { error ->
+                        notice = error.message ?: "Could not request VM start."
+                    }
+                },
                 { pendingDelete = it })
             1 -> StorageScreen(
                 machines = machines,

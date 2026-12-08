@@ -86,7 +86,7 @@ private fun PocketVmApp() {
                     context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     permissionTaken = true
                     val imported = withContext(Dispatchers.IO) {
-                        isoRepository.import(vmId, uri, name).getOrThrow()
+                        isoRepository.importIso(vmId, uri, name).getOrThrow()
                     }
                     repository.attachIso(vmId, uri.toString(), name, imported.absolutePath).getOrThrow()
                     val index = machines.indexOfFirst { it.id == vmId }

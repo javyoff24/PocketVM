@@ -155,6 +155,15 @@ The Android source transformation also skips QEMU's `librt` fallback when `shm_o
 
 The script deliberately stops after Meson generates `config-host.h`; CI verifies that the generated header includes `CONFIG_ANDROID`. This is a real QEMU configure-stage check, not a QEMU compile, APK integration, executable launch, or guest boot. Those remain separate milestones.
 
+## Android-specific build exclusions
+
+The Android configure transformation disables QEMU's optional vhost-user
+backend. Its Linux-only helper library conflicts with the Android NDK's
+kernel virtio headers and uses `memfd_create`, which is not exposed by the
+Android NDK public API. PocketVM's initial local TCG execution path does not
+require vhost-user. This does not disable ordinary virtio devices used by
+guest machines.
+
 ## Part 22: QEMU Android ARM64 compilation attempt
 
 Run the compiler stage after the Part 21 configure step:

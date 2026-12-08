@@ -74,3 +74,12 @@ bash engine/qemu/build-pixman-android.sh
 Requirements: Linux x86_64 build host, Android NDK r27.2, Python 3, Meson 1.9.1, Ninja 1.13.0, curl, tar, and sha256sum. The script downloads the official Cairo release archive, verifies its pinned SHA-256, cross-compiles for Android API 26 / arm64-v8a, and installs into the ignored `engine/qemu/out/android-arm64` directory.
 
 CI runs this dependency build and fails if the static archive or public header is missing. This is the first real third-party library build for the Android target. GLib (including its Android-compatible dependencies) and the QEMU Android host-port patches are still outstanding; this milestone alone does not produce a runnable QEMU binary or enable VM boot.
+
+
+## Part 13: GLib Android cross-build entry point
+
+GLib 2.86.3 is the next QEMU dependency. Its Android Meson host target is explicitly set to `android`; optional Linux-only integrations, introspection, docs, translations, and tests are disabled for the cross build.
+
+Run `bash engine/qemu/build-glib-android.sh` after Android ARM64 builds of **libffi** and **PCRE2** have been installed into `engine/qemu/out/android-arm64`. The script refuses host/Termux dependency leakage by restricting pkg-config lookup to that Android prefix and using Meson's `--wrap-mode=nofallback`. It verifies the official GNOME archive SHA-256 and requires the GLib, GObject, and GIO static archives after installation.
+
+**Dependency blocker:** GLib's GObject build requires libffi, and GLib's regex implementation requires PCRE2. The GLib build script intentionally does not silently fetch an unpinned fallback or use host libraries. The immutable Android libffi and PCRE2 build recipes must be added before this GLib script can complete. This stage adds and documents the controlled GLib build entry point; it does not claim GLib has already been compiled.

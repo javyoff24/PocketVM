@@ -47,6 +47,9 @@ jobs:
           bash -n engine/qemu/build-libslirp-android.sh
           bash -n engine/qemu/audit-android-port.sh
 
+      - name: Audit pinned upstream QEMU Android host assumptions
+        run: bash engine/qemu/audit-android-port.sh
+
       - name: Verify Android NDK ARM64 toolchain
         run: bash engine/qemu/verify-ndk.sh
 

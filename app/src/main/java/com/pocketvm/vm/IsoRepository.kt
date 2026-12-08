@@ -16,7 +16,7 @@ import java.nio.file.StandardCopyOption
  * future re-imports; the original document is never modified.
  */
 class IsoRepository(private val context: Context) {
-    fun import(vmId: String, uri: Uri, displayName: String): Result<File> = runCatching {
+    fun importIso(vmId: String, uri: Uri, displayName: String): Result<File> = runCatching {
         require(displayName.endsWith(".iso", ignoreCase = true)) { "Selected file is not an ISO image." }
         val directory = vmDirectory(vmId)
         check(directory.isDirectory) { "VM directory not found." }

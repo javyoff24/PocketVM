@@ -31,6 +31,9 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
 
+      - name: Install libffi autotools dependencies
+        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool
+
       - name: Validate QEMU build and packaging scripts
         run: |
           bash -n engine/qemu/package-android.sh
@@ -38,6 +41,7 @@ jobs:
           bash -n engine/qemu/build-termux.sh
           bash -n engine/qemu/build-pixman-android.sh
           bash -n engine/qemu/build-glib-android.sh
+          bash -n engine/qemu/build-libffi-android.sh
 
       - name: Verify Android NDK ARM64 toolchain
         run: bash engine/qemu/verify-ndk.sh
@@ -52,6 +56,11 @@ jobs:
         env:
           JOBS: '2'
         run: bash engine/qemu/build-pixman-android.sh
+
+      - name: Build libffi for Android ARM64
+        env:
+          JOBS: '2'
+        run: bash engine/qemu/build-libffi-android.sh
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

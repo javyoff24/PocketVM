@@ -83,3 +83,16 @@ GLib 2.86.3 is the next QEMU dependency. Its Android Meson host target is explic
 Run `bash engine/qemu/build-glib-android.sh` after Android ARM64 builds of **libffi** and **PCRE2** have been installed into `engine/qemu/out/android-arm64`. The script refuses host/Termux dependency leakage by restricting pkg-config lookup to that Android prefix and using Meson's `--wrap-mode=nofallback`. It verifies the official GNOME archive SHA-256 and requires the GLib, GObject, and GIO static archives after installation.
 
 **Dependency blocker:** GLib's GObject build requires libffi, and GLib's regex implementation requires PCRE2. The GLib build script intentionally does not silently fetch an unpinned fallback or use host libraries. The immutable Android libffi and PCRE2 build recipes must be added before this GLib script can complete. This stage adds and documents the controlled GLib build entry point; it does not claim GLib has already been compiled.
+
+
+## Part 14: libffi Android ARM64 build
+
+The GLib dependency chain now has a reproducible libffi build entry point:
+
+```sh
+bash engine/qemu/build-libffi-android.sh
+```
+
+The script checks out the immutable upstream libffi v3.4.8 tag target commit `6a99edb8082f75e523e0d6ebaba42218b80e10c8`, verifies the checked-out commit, then builds a static PIC archive with the Android NDK clang for arm64-v8a / API 26. It installs `libffi.a` and `libffi.pc` into the shared Android dependency prefix. CI installs the required Autotools and runs this build after Pixman.
+
+**PCRE2 remains a separate prerequisite.** GLib's Meson wrap pins PCRE2 10.44 source hash `d34f02e113cf7193a1ebf2770d3ac527088d485d4e047ed10e5d217c6ef5de96`, but a verified Android cross-build recipe and the correct static-library options still need to be added. The GLib build intentionally remains gated until both Android libffi and Android PCRE2 are available. No GLib or QEMU executable is claimed as built by this part.

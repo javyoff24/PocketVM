@@ -120,8 +120,21 @@ Run the source audit with:
 bash engine/qemu/audit-android-port.sh
 ```
 
-The audit fetches the exact upstream QEMU tag `v11.1.4` files and verifies their Git blob IDs before checking the platform-detection assumptions. In this release, `configure` detects Android through the Linux compiler macro path (`__linux__`), while Meson reads the host OS from the cross file and its maintained-host list does not include `android`. These are different layers and must not be conflated.
+The audit fetches the exact upstream QEMU tag `v11.1.4` files and verifies their Git blob IDs. QEMU's `configure` detects the Android NDK compiler through `__linux__` and writes `host_os=linux` into the Meson cross file. Thus the configure-driven build follows QEMU's Linux host feature paths; adding `android` to Meson's supported-host list alone would not solve Bionic compatibility.
 
-This is an audit gate only. It deliberately does not relabel Android as a fully supported upstream host and does not apply a superficial Meson allowlist patch. The next port work must identify and adapt the Bionic-incompatible APIs and host features, then prove the resulting QEMU build with the NDK. A passing audit is not a QEMU build, APK integration, or guest-boot test.
+This is a source audit only. It does not prove that QEMU builds or runs on Android. Bionic-specific APIs and Linux host features still need explicit compatibility work and NDK build validation.
 
 CI runs this audit against the pinned source revision.
+
+
+## Part 20: Android Bionic host marker patch
+
+PocketVM now carries a narrowly scoped patch at `patches/0001-detect-android-bionic-host.patch`. It detects the NDK's `__ANDROID__` macro and `android/api-level.h` from the target compiler and exports `CONFIG_ANDROID` in QEMU's generated `config-host.h`. QEMU retains its Linux host classification for kernel-facing feature checks, while later source patches can use `CONFIG_ANDROID` to select Bionic-specific implementations.
+
+Verify that the patch applies cleanly to the pinned upstream source:
+
+```sh
+bash engine/qemu/verify-android-patches.sh
+```
+
+This step checks exact upstream source identity and patch applicability. It does not yet change QEMU runtime behavior or build the QEMU executable. The patch is the foundation for subsequent Bionic compatibility fixes; do not treat `CONFIG_ANDROID` detection alone as Android port completion.

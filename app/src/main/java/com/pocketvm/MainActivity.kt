@@ -78,7 +78,7 @@ private fun PocketVmApp() {
         pendingIsoVmId = null
         if (uri != null && vmId != null) {
             runCatching {
-                val name = queryDisplayName(uri) ?: "Selected file"
+                val name = context.queryDisplayName(uri) ?: "Selected file"
                 check(name.endsWith(".iso", ignoreCase = true)) { "Please select an .iso file." }
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 repository.attachIso(vmId, uri.toString(), name).getOrThrow()

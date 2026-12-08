@@ -63,6 +63,23 @@ echo "${QEMU_SHA256}  ${ARCHIVE}" | sha256sum --check -
 rm -rf "${SOURCE_DIR}" "${BUILD_DIR}"
 tar -xJf "${ARCHIVE}"
 
+# QEMU's internal FDT implementation is the pinned dtc Meson subproject.
+# --disable-download prevents Meson from fetching wraps, so populate it first.
+DTC_DIR="${SOURCE_DIR}/subprojects/dtc"
+DTC_REVISION="b6910bec11614980a21e46fbccc35934b671bd81"
+if [[ ! -d "${DTC_DIR}/.git" ]]; then
+  rm -rf "${DTC_DIR}"
+  git init "${DTC_DIR}"
+  git -C "${DTC_DIR}" remote add origin https://gitlab.com/qemu-project/dtc.git
+fi
+git -C "${DTC_DIR}" fetch --depth=1 origin "${DTC_REVISION}"
+git -C "${DTC_DIR}" checkout --detach FETCH_HEAD
+ACTUAL_DTC_REVISION="$(git -C "${DTC_DIR}" rev-parse HEAD)"
+if [[ "${ACTUAL_DTC_REVISION}" != "${DTC_REVISION}" ]]; then
+  echo "Unexpected dtc subproject revision: ${ACTUAL_DTC_REVISION}" >&2
+  exit 1
+fi
+
 MESON_FILE="${SOURCE_DIR}/meson.build"
 ACTUAL_MESON_BLOB="$(git hash-object "${MESON_FILE}")"
 EXPECTED_MESON_BLOB="38bb8b462c7fd6dc3b138e0b0fd58e934e79196c"

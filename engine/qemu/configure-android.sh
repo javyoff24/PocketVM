@@ -120,6 +120,7 @@ cd "${BUILD_DIR}"
 
 "${SOURCE_DIR}/configure" \
   --prefix="${PREFIX}/qemu" \
+  --cross-prefix= \
   --cc="${CC_BIN}" \
   --host-cc="${HOST_CC_BIN}" \
   --target-list="aarch64-softmmu" \

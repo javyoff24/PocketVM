@@ -36,6 +36,7 @@ jobs:
           bash -n engine/qemu/package-android.sh
           bash -n engine/qemu/verify-ndk.sh
           bash -n engine/qemu/build-termux.sh
+          bash -n engine/qemu/build-pixman-android.sh
 
       - name: Verify Android NDK ARM64 toolchain
         run: bash engine/qemu/verify-ndk.sh
@@ -48,7 +49,6 @@ jobs:
 
       - name: Build Pixman for Android ARM64
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
           JOBS: '2'
         run: bash engine/qemu/build-pixman-android.sh
 

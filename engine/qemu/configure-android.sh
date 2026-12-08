@@ -50,7 +50,7 @@ done
 mkdir -p "${WORK_DIR}"
 cd "${WORK_DIR}"
 ARCHIVE="qemu-${QEMU_VERSION}.tar.xz"
-SOURCE_DIR="qemu-${QEMU_VERSION}"
+SOURCE_DIR="${WORK_DIR}/qemu-${QEMU_VERSION}"
 BUILD_DIR="${WORK_DIR}/build-qemu-android"
 URL="https://download.qemu.org/${ARCHIVE}"
 

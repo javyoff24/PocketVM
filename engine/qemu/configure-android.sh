@@ -212,6 +212,17 @@ shm_block = """    fd = shm_open(shm_name->str, oflag, mode);
 if source.count(shm_block) != 1:
     raise SystemExit("Expected exactly one POSIX shm_open/shm_unlink block")
 source = source.replace(shm_block, shm_block + "#endif /* CONFIG_ANDROID */\n", 1)
+# Android NDK headers may define STATX_DIOALIGN from kernel UAPI headers
+# without declaring the libc statx() wrapper. Use QEMU's existing ioctl and
+# conservative alignment-probing fallbacks on Android instead.
+statx_anchor = "#if defined(__linux__) && defined(STATX_DIOALIGN)"
+if source.count(statx_anchor) != 1:
+    raise SystemExit("Expected exactly one QEMU STATX_DIOALIGN feature guard")
+source = source.replace(
+    statx_anchor,
+    "#if defined(__linux__) && !defined(__ANDROID__) && defined(STATX_DIOALIGN)",
+    1,
+)
 path.write_text(source)
 PY
 

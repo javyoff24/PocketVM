@@ -149,6 +149,8 @@ bash engine/qemu/configure-android.sh
 
 The script downloads the official QEMU 11.1.4 release archive and verifies its pinned SHA-256, checks the exact upstream `meson.build` Git blob, applies the Part 20 Android/Bionic compiler probe in the extracted source tree, and configures only the `aarch64-softmmu` target with the Android NDK r27.2 ARM64 compiler. It restricts pkg-config discovery to the Android dependency prefix and requires Android GLib, Pixman, and libslirp packages before configuration.
 
+Because the configure command disables automatic downloads, the script pre-fetches QEMU's exact pinned `dtc` subproject revision (`b6910bec11614980a21e46fbccc35934b671bd81`) into `subprojects/dtc` before Meson runs. This supplies the internal libfdt implementation required by the AArch64 `virt` target without enabling unpinned wrap downloads.
+
 The Android source transformation also skips QEMU's `librt` fallback when `shm_open` is unavailable: Android Bionic provides neither POSIX `shm_open` nor a separate `librt`. This avoids asking the NDK linker for a library that does not exist; it does not add POSIX shared-memory support. Any QEMU code that needs that facility still requires separate Android compatibility work.
 
 The script deliberately stops after Meson generates `config-host.h`; CI verifies that the generated header includes `CONFIG_ANDROID`. This is a real QEMU configure-stage check, not a QEMU compile, APK integration, executable launch, or guest boot. Those remain separate milestones.

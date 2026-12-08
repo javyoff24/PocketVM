@@ -44,6 +44,7 @@ jobs:
           bash -n engine/qemu/build-libiconv-android.sh
           bash -n engine/qemu/build-libffi-android.sh
           bash -n engine/qemu/build-pcre2-android.sh
+          bash -n engine/qemu/build-libslirp-android.sh
 
       - name: Verify Android NDK ARM64 toolchain
         run: bash engine/qemu/verify-ndk.sh
@@ -80,6 +81,11 @@ jobs:
         env:
           JOBS: '2'
         run: bash engine/qemu/build-glib-android.sh
+
+      - name: Build libslirp for Android ARM64
+        env:
+          JOBS: '2'
+        run: bash engine/qemu/build-libslirp-android.sh
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

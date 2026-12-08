@@ -26,7 +26,13 @@ bash engine/qemu/build-termux.sh
 
 The script uses Termux's native Clang toolchain and Android/Bionic environment. It builds QEMU for validation on the Termux host and places outputs in `engine/qemu/out/`.
 
-**Important:** a successful Termux build is not yet an APK integration. Termux binaries may depend on Termux-specific shared libraries and linker paths. Do not copy them into the APK blindly. The next integration task is to package the executable and every required dependency for the Android app sandbox, then verify execution on-device.
+**Important:** a successful Termux build is not an APK integration. Termux binaries may depend on Termux-specific shared libraries and linker paths. Do not copy them into the APK blindly.
+
+## APK staging gate
+
+Run `bash engine/qemu/package-android.sh [path-to-qemu-system-aarch64]` only with a standalone Android/Bionic AArch64 executable. The script checks ELF64, little-endian AArch64, the Android linker path (when present), and refuses all dynamic dependencies until they have been audited. On success it stages the executable as `app/src/main/jniLibs/arm64-v8a/libqemu-system-aarch64.so`. The generated binary is intentionally git-ignored; it is not shipped in this repository. Gradle uses legacy JNI packaging so Android extracts the executable for `ProcessBuilder`.
+
+This gate does not prove runtime compatibility. A staged binary still requires a real-device smoke test, including `--version`, QEMU machine listing, shared-library resolution, and a minimal guest boot before the engine can be marked supported.
 
 ## Build targets
 

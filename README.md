@@ -37,7 +37,7 @@ Open the project in Android Studio and allow Gradle sync to complete. Run the `:
 | Dashboard UI | VM list and creation flow |
 | VM configuration | Create, persist, list, and delete JSON configurations |
 | Virtual disks | Create sparse RAW disk image in app-private storage |
-| ISO management | Select, persist access to, change, and detach an ISO document |
+| ISO management | Select, copy into app-private VM storage, change, and detach an ISO document |
 | QCOW2 | Pending QEMU `qemu-img` integration; not falsely labeled as supported |
 | VM lifecycle | Configuration management added; QEMU process start/stop pending |
 | QEMU engine | Experimental Termux build script, Android binary probe, command builder, and process primitive; verified APK binary and UI/display integration pending |
@@ -48,7 +48,7 @@ Open the project in Android Studio and allow Gradle sync to complete. Run the `:
 
 Each VM can have one PocketVM-managed `disk.raw` file sized to the configured capacity. The file is sparse where supported by the underlying filesystem; actual physical storage consumption can vary by device and filesystem. Deleting a VM removes its managed disk file.
 
-ISO files are selected using Android's Storage Access Framework. PocketVM persists read permission and stores the content URI; it does not copy the ISO into app storage. Detaching an ISO releases the persisted read permission.
+ISO files are selected using Android's Storage Access Framework. PocketVM persists read permission and copies the selected ISO into the VM's app-private directory as `install.iso`, so a future QEMU process can open a normal filesystem path. The original document is not modified. Import checks available storage and keeps a 64 MB reserve; detaching an ISO removes the imported copy and releases the persisted read permission.
 
 QCOW2 is not generated yet. A valid QCOW2 image requires QEMU's `qemu-img`; a RAW file must not be renamed and presented as QCOW2.
 

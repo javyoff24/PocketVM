@@ -200,7 +200,7 @@ private fun PocketVmApp() {
                             context.contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
                         repository.detachIso(vm.id).getOrThrow()
-                        withContext(Dispatchers.IO) { isoRepository.deleteImported(vm.id) }
+                        isoRepository.deleteImported(vm.id)
                         val index = machines.indexOfFirst { it.id == vm.id }
                         if (index >= 0) machines[index] = repository.list().first { it.id == vm.id }
                         storageRefresh++

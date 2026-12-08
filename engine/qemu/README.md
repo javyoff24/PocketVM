@@ -66,9 +66,9 @@ CI has successfully compiled and installed the Pixman static archive. This does 
 
 GLib 2.86.3 is a QEMU dependency. Its Android Meson host target is explicitly set to `android`; optional Linux-only integrations, introspection, docs, translations, and tests are disabled for the cross build.
 
-Run `bash engine/qemu/build-glib-android.sh` after Android ARM64 builds of **libffi** and **PCRE2** have been installed into `engine/qemu/out/android-arm64`. The script restricts pkg-config lookup to that Android prefix and uses Meson's `--wrap-mode=nofallback`. It verifies the official GNOME archive SHA-256 and requires the GLib, GObject, and GIO static archives after installation.
+Build GNU libiconv 1.18 first with `bash engine/qemu/build-libiconv-android.sh`, then run `bash engine/qemu/build-glib-android.sh` after Android ARM64 builds of **libffi** and **PCRE2** have been installed into `engine/qemu/out/android-arm64`. GNU libiconv is required for API 26 because Android Bionic only provides its iconv API from API 28. The GLib cross file explicitly adds the Android prefix's include and library directories so Meson can detect the pinned static libiconv rather than accidentally using host libraries. Both source archives are SHA-256 verified; GLib also uses `--wrap-mode=nofallback` and verifies the GLib, GObject, and GIO static archives after installation.
 
-The GLib build is now included in CI after the pinned Android ARM64 libffi and PCRE2 builds. It must not silently use host libraries. A successful run is required before GLib is considered built.
+CI builds libiconv after libffi and before GLib. GLib is not considered built until the complete cross-build succeeds.
 
 ## Part 14: libffi Android ARM64 build
 
@@ -98,4 +98,4 @@ CI builds PCRE2 before libffi so its result is reported independently. The PCRE2
 
 ## Next dependency milestone
 
-Pixman, PCRE2, and libffi have passed Android ARM64 CI builds. GLib is now built in the same workflow and remains pending its first successful CI result. The QEMU Android/Bionic host-port patch set and remaining dependencies are still outstanding. No bootable QEMU binary is produced by these dependency recipes.
+Pixman, PCRE2, and libffi have passed Android ARM64 CI builds. GNU libiconv is now built before GLib to satisfy GLib's API-26 iconv dependency. GLib must still pass CI before it is considered built. The QEMU Android/Bionic host-port patch set and remaining dependencies are still outstanding. No bootable QEMU binary is produced by these dependency recipes.

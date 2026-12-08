@@ -2,10 +2,9 @@ diff --git a/meson.build b/meson.build
 index 38bb8b462c7fd6dc3b138e0b0fd58e934e79196c..0000000000000000000000000000000000000000 100644
 --- a/meson.build
 +++ b/meson.build
-@@ -79,4 +79,15 @@
- sh = find_program('sh')
+@@ -80,2 +80,13 @@
  python = import('python').find_installation()
-
+ 
  cc = meson.get_compiler('c')
 +
 +# Android uses the Linux kernel ABI but the Bionic C library. Keep QEMU's
@@ -18,13 +17,7 @@ index 38bb8b462c7fd6dc3b138e0b0fd58e934e79196c..00000000000000000000000000000000
 +#include <android/api-level.h>
 +int main(void) { return __ANDROID_API__ < 1; }
 +''', name: 'Android Bionic host')
-+
-@@ -2440,7 +2451,8 @@
- config_host_data.set('CONFIG_FUZZ', get_option('fuzzing'))
- config_host_data.set('CONFIG_GCOV', get_option('b_coverage'))
- config_host_data.set('CONFIG_LIBUDEV', libudev.found())
+@@ -2443,1 +2454,2 @@
  config_host_data.set('CONFIG_LINUX', host_os == 'linux')
 +config_host_data.set('CONFIG_ANDROID', android_host)
  config_host_data.set('CONFIG_POSIX', host_os != 'windows')
- config_host_data.set('CONFIG_WIN32', host_os == 'windows')
- config_host_data.set('CONFIG_LZO', lzo.found())

@@ -23,22 +23,27 @@ HEADER="$("${READELF}" -h "${SOURCE}")"
 grep -q 'Class:.*ELF64' <<<"${HEADER}" || { echo "Expected ELF64 executable." >&2; exit 1; }
 grep -q 'Data:.*little endian' <<<"${HEADER}" || { echo "Expected little-endian ELF." >&2; exit 1; }
 grep -q 'Machine:.*AArch64' <<<"${HEADER}" || { echo "Expected AArch64 machine code." >&2; exit 1; }
+grep -q 'Type:.*DYN' <<<"${HEADER}" || { echo "Expected an Android PIE executable (ELF type DYN)." >&2; exit 1; }
 
 PROGRAM_HEADERS="$("${READELF}" -l "${SOURCE}")"
-if grep -q 'Requesting program interpreter' <<<"${PROGRAM_HEADERS}"; then
-  grep -q 'Requesting program interpreter: /system/bin/linker64' <<<"${PROGRAM_HEADERS}" || {
-    echo "Refusing non-Android ELF interpreter. Expected /system/bin/linker64." >&2
-    exit 1
-  }
-fi
-
-DYNAMIC="$("${READELF}" -d "${SOURCE}" 2>/dev/null || true)"
-if grep -q 'NEEDED' <<<"${DYNAMIC}"; then
-  echo "Dynamic dependencies detected. APK staging is blocked until every dependency is audited and packaged:" >&2
-  "${READELF}" -d "${SOURCE}" | grep 'NEEDED' >&2
-  echo "Do not copy Termux libraries into the APK without a separate Android compatibility review." >&2
+grep -q 'Requesting program interpreter: /system/bin/linker64' <<<"${PROGRAM_HEADERS}" || {
+  echo "Expected Android 64-bit interpreter /system/bin/linker64." >&2
   exit 1
-fi
+}
+
+# Android public system libraries are provided by the OS and must not be bundled.
+# Any other dependency needs its own ABI/API/license audit and packaging step.
+ALLOWED_SYSTEM_LIBS="libc.so libm.so libdl.so liblog.so libandroid.so libz.so libjnigraphics.so"
+DYNAMIC="$("${READELF}" -d "${SOURCE}" 2>/dev/null || true)"
+while IFS= read -r dependency; do
+  [[ -z "${dependency}" ]] && continue
+  if [[ " ${ALLOWED_SYSTEM_LIBS} " != *" ${dependency} "* ]]; then
+    echo "Unapproved dynamic dependency: ${dependency}" >&2
+    echo "Allowed Android public system libraries: ${ALLOWED_SYSTEM_LIBS}" >&2
+    echo "Package and audit third-party libraries separately before staging QEMU." >&2
+    exit 1
+  fi
+done < <(sed -n 's/.*Shared library: \[\([^]]*\)\].*/\1/p' <<<"${DYNAMIC}")
 
 mkdir -p "${DEST_DIR}"
 install -m 0755 "${SOURCE}" "${DEST}"

@@ -172,6 +172,11 @@ mapping and resize operations. This is private-file-backed shared memory,
 not POSIX named shared memory; runtime testing must still confirm the app's
 temporary directory is writable on-device.
 
+QEMU's Linux `statx(STATX_DIOALIGN)` direct-I/O alignment probe is also
+excluded on Android: NDK headers can expose the kernel UAPI constant without
+declaring Bionic's `statx()` wrapper. QEMU then uses its existing ioctl and
+conservative alignment-probing fallbacks.
+
 ## Part 22: QEMU Android ARM64 compilation attempt
 
 Run the compiler stage after the Part 21 configure step:

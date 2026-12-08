@@ -36,7 +36,7 @@ Open the project in Android Studio and allow Gradle sync to complete. Run the `:
 | Android app foundation | In progress |
 | Dashboard UI | Initial |
 | VM lifecycle | Planned |
-| QEMU engine | Planned |
+| QEMU engine | Build script and Android availability probe added; APK binary pending |
 | Virtual disks / ISO manager | Planned |
 | Guest display and input | Planned |
 | Networking | Planned |

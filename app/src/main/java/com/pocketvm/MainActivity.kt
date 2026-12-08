@@ -73,20 +73,35 @@ private fun PocketVmApp() {
     var storageRefresh by remember { mutableIntStateOf(0) }
     val engineStatus = remember(context) { QemuEngine.inspect(context) }
 
+    val isoRepository = remember(context) { com.pocketvm.vm.IsoRepository(context) }
     val isoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val vmId = pendingIsoVmId
         pendingIsoVmId = null
         if (uri != null && vmId != null) {
-            runCatching {
-                val name = context.queryDisplayName(uri) ?: "Selected file"
-                check(name.endsWith(".iso", ignoreCase = true)) { "Please select an .iso file." }
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                repository.attachIso(vmId, uri.toString(), name).getOrThrow()
-                val index = machines.indexOfFirst { it.id == vmId }
-                if (index >= 0) machines[index] = repository.list().first { it.id == vmId }
-                storageRefresh++
-                notice = "ISO attached: $name"
-            }.onFailure { notice = it.message ?: "Could not attach this file." }
+            scope.launch {
+                var permissionTaken = false
+                try {
+                    val name = context.queryDisplayName(uri) ?: "Selected file"
+                    check(name.endsWith(".iso", ignoreCase = true)) { "Please select an .iso file." }
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    permissionTaken = true
+                    val imported = withContext(Dispatchers.IO) {
+                        isoRepository.import(vmId, uri, name).getOrThrow()
+                    }
+                    repository.attachIso(vmId, uri.toString(), name, imported.absolutePath).getOrThrow()
+                    val index = machines.indexOfFirst { it.id == vmId }
+                    if (index >= 0) machines[index] = repository.list().first { it.id == vmId }
+                    storageRefresh++
+                    notice = "ISO imported to PocketVM storage: $name"
+                } catch (error: Throwable) {
+                    if (permissionTaken) {
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                    }
+                    notice = error.message ?: "Could not import this ISO."
+                }
+            }
         }
     }
 
@@ -185,6 +200,7 @@ private fun PocketVmApp() {
                             context.contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
                         repository.detachIso(vm.id).getOrThrow()
+                        withContext(Dispatchers.IO) { isoRepository.deleteImported(vm.id) }
                         val index = machines.indexOfFirst { it.id == vm.id }
                         if (index >= 0) machines[index] = repository.list().first { it.id == vm.id }
                         storageRefresh++

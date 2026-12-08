@@ -111,3 +111,17 @@ libslirp provides QEMU user-mode networking (`-netdev user` / SLIRP); it does no
 ## Next dependency milestone
 
 Pixman, PCRE2, libffi, libiconv, and GLib have passed Android ARM64 CI builds. Part 18 adds the pinned libslirp build; it is not considered complete until the CI build passes. The QEMU Android/Bionic host-port patch set and remaining dependencies are still outstanding. No bootable QEMU binary is produced by these dependency recipes.
+
+## Part 19: upstream QEMU Android host-port source audit
+
+Run the source audit with:
+
+```sh
+bash engine/qemu/audit-android-port.sh
+```
+
+The audit fetches the exact upstream QEMU tag `v11.1.4` files and verifies their Git blob IDs before checking the platform-detection assumptions. In this release, `configure` detects Android through the Linux compiler macro path (`__linux__`), while Meson reads the host OS from the cross file and its maintained-host list does not include `android`. These are different layers and must not be conflated.
+
+This is an audit gate only. It deliberately does not relabel Android as a fully supported upstream host and does not apply a superficial Meson allowlist patch. The next port work must identify and adapt the Bionic-incompatible APIs and host features, then prove the resulting QEMU build with the NDK. A passing audit is not a QEMU build, APK integration, or guest-boot test.
+
+CI runs this audit against the pinned source revision.

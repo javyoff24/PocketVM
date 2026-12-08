@@ -83,7 +83,7 @@ meson setup "${BUILD_DIR}" "${SOURCE_DIR}" \
   --libdir lib \
   --buildtype release \
   --default-library static \
-  --wrap-mode nofallback \
+  --wrap-mode nodownload \
   -Dtests=false \
   -Dinstalled_tests=false \
   -Dintrospection=disabled \

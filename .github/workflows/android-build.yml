@@ -45,6 +45,7 @@ jobs:
           bash -n engine/qemu/build-libffi-android.sh
           bash -n engine/qemu/build-pcre2-android.sh
           bash -n engine/qemu/build-libslirp-android.sh
+          bash -n engine/qemu/audit-android-port.sh
 
       - name: Verify Android NDK ARM64 toolchain
         run: bash engine/qemu/verify-ndk.sh

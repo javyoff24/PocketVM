@@ -2,7 +2,7 @@
 
 PocketVM is an open-source Android virtual machine manager. The long-term goal is to run guest operating systems locally on Android without requiring root access or a paid cloud service.
 
-> **Early development:** Part 4 adds local sparse RAW virtual disks and persistent ISO document references. The QEMU executable is not bundled in the APK yet, so guest OS booting is not available.
+> **Early development:** Part 4 adds local sparse RAW virtual disks and persistent ISO document references. A validated QEMU argument builder is now present, but the QEMU executable and Android display/process integration are not bundled yet, so guest OS booting is not available.
 
 ## Project goals
 
@@ -18,7 +18,7 @@ PocketVM is an open-source Android virtual machine manager. The long-term goal i
 - Kotlin
 - Jetpack Compose and Material 3
 - Android Storage Access Framework for ISO selection
-- QEMU 11.1.4 source build path for ARM64 Termux (experimental; APK integration pending)
+- QEMU 11.1.4 source build path for ARM64 Termux (experimental; APK integration pending)\n- Kotlin QEMU argument builder for AArch64 and x86_64 guests (not yet launched)
 
 ## Requirements
 
@@ -40,7 +40,7 @@ Open the project in Android Studio and allow Gradle sync to complete. Run the `:
 | ISO management | Select, persist access to, change, and detach an ISO document |
 | QCOW2 | Pending QEMU `qemu-img` integration; not falsely labeled as supported |
 | VM lifecycle | Configuration management added; QEMU process start/stop pending |
-| QEMU engine | Experimental Termux build script and Android binary probe; APK binary pending |
+| QEMU engine | Experimental Termux build script, Android binary probe, and validated command builder; APK binary and process integration pending |
 | Guest display and input | Planned |
 | Networking | Planned |
 

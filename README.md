@@ -2,7 +2,7 @@
 
 PocketVM is an open-source Android virtual machine manager. The long-term goal is to run guest operating systems locally on Android without requiring root access or a paid cloud service.
 
-> **Early development:** Part 4 adds local sparse RAW virtual disks and persistent ISO document references. A validated QEMU argument builder and a low-level process lifecycle primitive are present, but no verified QEMU executable is bundled and the Android display, foreground-service, and ISO-URI integrations are incomplete. Guest OS booting is not available yet.
+> **Early development:** Local sparse RAW disks, ISO import, a QEMU argument builder, a process manager, and a foreground-service host are present. No verified QEMU executable is bundled in the APK, the service is not exposed in the UI, and guest display/input are not implemented. Guest OS booting is not available yet.
 
 ## Project goals
 
@@ -18,7 +18,7 @@ PocketVM is an open-source Android virtual machine manager. The long-term goal i
 - Kotlin
 - Jetpack Compose and Material 3
 - Android Storage Access Framework for ISO selection
-- QEMU 11.1.4 source build path for ARM64 Termux (experimental; APK integration pending)\n- Kotlin QEMU argument builder and low-level process manager for AArch64 and x86_64 (not wired to the UI; no guest display yet)
+- QEMU 11.1.4 source build path for ARM64 Termux (experimental; APK integration pending)\n- Kotlin QEMU argument builder, process manager, and Android special-use foreground-service host (engine binary/display integration pending)
 
 ## Requirements
 
@@ -39,8 +39,8 @@ Open the project in Android Studio and allow Gradle sync to complete. Run the `:
 | Virtual disks | Create sparse RAW disk image in app-private storage |
 | ISO management | Select, copy into app-private VM storage, change, and detach an ISO document |
 | QCOW2 | Pending QEMU `qemu-img` integration; not falsely labeled as supported |
-| VM lifecycle | Configuration management added; QEMU process start/stop pending |
-| QEMU engine | Experimental Termux build script, Android binary probe, command builder, and process primitive; verified APK binary and UI/display integration pending |
+| VM lifecycle | Foreground-service process host implemented; actual launch is gated by missing QEMU binary and disk prerequisites |
+| QEMU engine | Experimental Termux build script, Android binary probe, command builder, process manager, and foreground-service host; no verified APK binary yet |
 | Guest display and input | Planned |
 | Networking | Planned |
 

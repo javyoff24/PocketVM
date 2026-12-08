@@ -8,3 +8,6 @@ local.properties
 .externalNativeBuild/
 .cxx/
 captures/
+
+# Locally staged QEMU executable (large GPL-2.0 binary; build and publish source separately)
+/app/src/main/jniLibs/

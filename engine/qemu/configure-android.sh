@@ -105,6 +105,15 @@ source = source.replace(
     config_anchor + "config_host_data.set('CONFIG_ANDROID', android_host)\n",
     1,
 )
+rt_anchor = "  if not have_shm_open\n    rt = cc.find_library('rt', required: true)\n  endif"
+rt_replacement = """  if not have_shm_open and not android_host
+    # Android Bionic has neither POSIX shm_open nor a separate librt.
+    # Keep QEMU's optional rt dependency absent on Android.
+    rt = cc.find_library('rt', required: true)
+  endif"""
+if source.count(rt_anchor) != 1:
+    raise SystemExit("Expected exactly one QEMU librt fallback block")
+source = source.replace(rt_anchor, rt_replacement, 1)
 path.write_text(source)
 PY
 

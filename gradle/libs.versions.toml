@@ -2,9 +2,9 @@
 agp = "8.13.2"
 kotlin = "2.2.21"
 coreKtx = "1.17.0"
-activityCompose = "1.12.2"
-lifecycle = "2.10.0"
-composeBom = "2026.12.00"
+activityCompose = "1.11.0"
+lifecycle = "2.9.4"
+composeBom = "2025.10.00"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

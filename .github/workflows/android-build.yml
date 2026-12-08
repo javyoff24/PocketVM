@@ -31,8 +31,11 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
 
-      - name: Validate QEMU packaging script
-        run: bash -n engine/qemu/package-android.sh
+      - name: Validate QEMU build and packaging scripts
+        run: |
+          bash -n engine/qemu/package-android.sh
+          bash -n engine/qemu/verify-ndk.sh
+          bash -n engine/qemu/build-termux.sh
 
       - name: Verify Android NDK ARM64 toolchain
         run: bash engine/qemu/verify-ndk.sh

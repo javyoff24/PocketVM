@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Configure QEMU 11.1.4 for Android ARM64. This intentionally stops before
+# compilation; it proves the NDK/Meson/dependency configuration is coherent.
+QEMU_VERSION="11.1.4"
+QEMU_SHA256="2ec793f6eb71425797906837e05f7539df2ba580810d5bcfcbb06f2dc9b07458"
+API="${ANDROID_API:-26}"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+WORK_DIR="${ROOT_DIR}/engine/qemu/work/android-qemu"
+PREFIX="${ROOT_DIR}/engine/qemu/out/android-arm64"
+NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}"
+
+if [[ -z "${NDK_ROOT}" && -n "${ANDROID_SDK_ROOT:-}" ]]; then
+  NDK_ROOT="${ANDROID_SDK_ROOT}/ndk/27.2.12479018"
+fi
+if [[ -z "${NDK_ROOT}" && -n "${ANDROID_HOME:-}" ]]; then
+  NDK_ROOT="${ANDROID_HOME}/ndk/27.2.12479018"
+fi
+
+TOOLCHAIN="${NDK_ROOT}/toolchains/llvm/prebuilt/linux-x86_64"
+CC_BIN="${TOOLCHAIN}/bin/aarch64-linux-android${API}-clang"
+HOST_CC_BIN="$(command -v cc || true)"
+
+if [[ ! -x "${CC_BIN}" ]]; then
+  echo "Android NDK r27.2 ARM64 compiler not found: ${CC_BIN}" >&2
+  exit 1
+fi
+if [[ -z "${HOST_CC_BIN}" ]]; then
+  echo "A host C compiler (cc) is required for QEMU build-time tools." >&2
+  exit 1
+fi
+
+for tool in curl sha256sum tar python3 meson ninja pkg-config git; do
+  command -v "${tool}" >/dev/null 2>&1 || {
+    echo "Missing required build tool: ${tool}" >&2
+    exit 1
+  }
+done
+
+PC_DIR="${PREFIX}/lib/pkgconfig"
+for package in glib-2.0 gio-2.0 pixman-1 slirp; do
+  if ! PKG_CONFIG_PATH="${PC_DIR}" PKG_CONFIG_LIBDIR="${PC_DIR}" pkg-config --exists "${package}"; then
+    echo "Missing Android dependency '${package}' in ${PC_DIR}." >&2
+    echo "Build Pixman, PCRE2, libffi, libiconv, GLib and libslirp first." >&2
+    exit 1
+  fi
+done
+
+mkdir -p "${WORK_DIR}"
+cd "${WORK_DIR}"
+ARCHIVE="qemu-${QEMU_VERSION}.tar.xz"
+SOURCE_DIR="qemu-${QEMU_VERSION}"
+BUILD_DIR="${WORK_DIR}/build-qemu-android"
+URL="https://download.qemu.org/${ARCHIVE}"
+
+if [[ ! -s "${ARCHIVE}" ]]; then
+  curl --fail --location --retry 3 "${URL}" -o "${ARCHIVE}.tmp"
+  mv "${ARCHIVE}.tmp" "${ARCHIVE}"
+fi
+echo "${QEMU_SHA256}  ${ARCHIVE}" | sha256sum --check -
+
+rm -rf "${SOURCE_DIR}" "${BUILD_DIR}"
+tar -xJf "${ARCHIVE}"
+
+MESON_FILE="${SOURCE_DIR}/meson.build"
+ACTUAL_MESON_BLOB="$(git hash-object "${MESON_FILE}")"
+EXPECTED_MESON_BLOB="38bb8b462c7fd6dc3b138e0b0fd58e934e79196c"
+if [[ "${ACTUAL_MESON_BLOB}" != "${EXPECTED_MESON_BLOB}" ]]; then
+  echo "Unexpected QEMU meson.build source: ${ACTUAL_MESON_BLOB}" >&2
+  exit 1
+fi
+
+# Apply the same narrowly-scoped Android/Bionic host marker that Part 20
+# verifies. The upstream Linux host classification remains unchanged.
+python3 - "${MESON_FILE}" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+compiler_anchor = "cc = meson.get_compiler('c')\n"
+config_anchor = "config_host_data.set('CONFIG_LINUX', host_os == 'linux')\n"
+
+if source.count(compiler_anchor) != 1:
+    raise SystemExit("Expected exactly one QEMU C compiler anchor")
+if source.count(config_anchor) != 1:
+    raise SystemExit("Expected exactly one QEMU CONFIG_LINUX anchor")
+if "android_host = cc.compiles(" in source:
+    raise SystemExit("Android Bionic marker unexpectedly already exists")
+
+marker = """
+# Android uses the Linux kernel ABI but the Bionic C library.
+android_host = cc.compiles('''
+#ifndef __ANDROID__
+# error "not an Android compiler"
+#endif
+#include <android/api-level.h>
+int main(void) { return __ANDROID_API__ < 1; }
+''', name: 'Android Bionic host')
+"""
+source = source.replace(compiler_anchor, compiler_anchor + marker, 1)
+source = source.replace(
+    config_anchor,
+    config_anchor + "config_host_data.set('CONFIG_ANDROID', android_host)\n",
+    1,
+)
+path.write_text(source)
+PY
+
+export PKG_CONFIG_PATH="${PC_DIR}"
+export PKG_CONFIG_LIBDIR="${PC_DIR}"
+export PKG_CONFIG_ALLOW_CROSS=1
+export CPPFLAGS="-I${PREFIX}/include ${CPPFLAGS:-}"
+export CFLAGS="-O2 -fPIC -I${PREFIX}/include ${CFLAGS:-}"
+export LDFLAGS="-L${PREFIX}/lib ${LDFLAGS:-}"
+
+mkdir -p "${BUILD_DIR}"
+cd "${BUILD_DIR}"
+
+"${SOURCE_DIR}/configure" \
+  --prefix="${PREFIX}/qemu" \
+  --cc="${CC_BIN}" \
+  --host-cc="${HOST_CC_BIN}" \
+  --target-list="aarch64-softmmu" \
+  --disable-download \
+  --disable-kvm \
+  --disable-hvf \
+  --disable-whpx \
+  --disable-xen \
+  --disable-gtk \
+  --disable-sdl \
+  --disable-curses \
+  --disable-spice \
+  --disable-seccomp \
+  --disable-guest-agent \
+  --disable-docs \
+  --disable-werror \
+  --enable-coroutine-pool \
+  --enable-trace-backends=nop \
+  --enable-pixman \
+  --enable-fdt=internal \
+  --enable-slirp \
+  --enable-vnc \
+  --extra-cflags="-I${PREFIX}/include" \
+  --extra-ldflags="-L${PREFIX}/lib"
+
+CONFIG_HEADER="${BUILD_DIR}/config-host.h"
+if [[ ! -s "${CONFIG_HEADER}" ]]; then
+  echo "QEMU configure did not generate config-host.h." >&2
+  exit 1
+fi
+grep -Fq "CONFIG_ANDROID" "${CONFIG_HEADER}" || {
+  echo "QEMU config-host.h does not contain CONFIG_ANDROID." >&2
+  exit 1
+}
+
+echo "QEMU ${QEMU_VERSION} Android ARM64 Meson configuration succeeded."
+echo "Target: aarch64-softmmu; Android API: ${API}"
+echo "Build directory: ${BUILD_DIR}"
+echo "This is a configure-only milestone; QEMU has not been compiled."

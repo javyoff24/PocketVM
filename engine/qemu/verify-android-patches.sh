@@ -8,7 +8,7 @@ WORK_DIR="${ROOT_DIR}/engine/qemu/work/android-patch-check"
 PATCH_FILE="${ROOT_DIR}/engine/qemu/patches/0001-detect-android-bionic-host.patch"
 BASE_URL="https://raw.githubusercontent.com/qemu/qemu/${QEMU_TAG}"
 
-for tool in curl patch grep; do
+for tool in curl git grep; do
   command -v "${tool}" >/dev/null 2>&1 || { echo "Missing required tool: ${tool}" >&2; exit 1; }
 done
 [[ -s "${PATCH_FILE}" ]] || { echo "Android QEMU patch is missing." >&2; exit 1; }
@@ -27,8 +27,8 @@ if [[ "${QEMU_TAG}" == "v11.1.4" ]]; then
 fi
 
 cd "${WORK_DIR}/source"
-patch --recount --batch --forward --dry-run -p1 < "${PATCH_FILE}"
-patch --recount --batch --forward -p1 < "${PATCH_FILE}"
+git apply --recount --check "${PATCH_FILE}"
+git apply --recount "${PATCH_FILE}"
 
 grep -Fq "android_host = cc.compiles(" meson.build
 grep -Fq "config_host_data.set('CONFIG_ANDROID', android_host)" meson.build

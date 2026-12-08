@@ -322,7 +322,7 @@ private fun VmCard(vm: VirtualMachine, onStart: () -> Unit, onDelete: () -> Unit
                 Text("${vm.diskGb} GB disk", color = Muted, fontSize = 12.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Saved · Not running", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text("Local VM · status in notification", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = onStart) {
                     Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(18.dp)); Text(" Start")
                 }

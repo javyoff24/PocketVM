@@ -45,8 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pocketvm.vm.QemuEngine
 
 private val Ink = Color(0xFF17191D)
 private val Muted = Color(0xFF737984)
@@ -124,6 +126,8 @@ private fun PocketVmApp() {
 
 @Composable
 private fun Dashboard(modifier: Modifier = Modifier, onCreateVm: () -> Unit) {
+    val context = LocalContext.current
+    val engineStatus = remember(context) { QemuEngine.inspect(context) }
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -190,7 +194,8 @@ virtual machine", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight
                     Icon(Icons.Outlined.Memory, contentDescription = null, tint = Accent)
                     Column {
                         Text("Engine status", fontWeight = FontWeight.SemiBold, color = Ink)
-                        Text("Not installed yet · coming in Part 2", color = Muted, fontSize = 12.sp)
+                        Text(engineStatus.message, color = Muted, fontSize = 12.sp)
+                        Text("Host ABI: ${engineStatus.hostAbi}", color = Muted, fontSize = 11.sp)
                     }
                 }
             }

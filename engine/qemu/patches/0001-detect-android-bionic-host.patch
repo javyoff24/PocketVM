@@ -1,0 +1,31 @@
+diff --git a/meson.build b/meson.build
+index 38bb8b462c7fd6dc3b138e0b0fd58e934e79196c..0000000000000000000000000000000000000000 100644
+--- a/meson.build
++++ b/meson.build
+@@ -31,6 +31,15 @@ sh = find_program('sh')
+ python = import('python').find_installation()
+ 
+ cc = meson.get_compiler('c')
++
++# Android uses the Linux kernel ABI but the Bionic C library. Keep QEMU's
++# existing Linux host feature selection, while exposing a separate marker
++# for source files that need Bionic-specific compatibility code.
++android_host = cc.compiles('''
++#ifndef __ANDROID__
++# error "not an Android compiler"
++#endif
++#include <android/api-level.h>
++int main(void) { return __ANDROID_API__ < 1; }
++''', name: 'Android Bionic host')
++
+ all_languages = ['c']
+ enable_cpp = host_os == 'windows' or get_option('plugins')
+ if enable_cpp and add_languages('cpp', required: false, native: false)
+@@ -2441,6 +2450,7 @@ config_host_data.set('CONFIG_FUZZ', get_option('fuzzing'))
+ config_host_data.set('CONFIG_GCOV', get_option('b_coverage'))
+ config_host_data.set('CONFIG_LIBUDEV', libudev.found())
+ config_host_data.set('CONFIG_LINUX', host_os == 'linux')
++config_host_data.set('CONFIG_ANDROID', android_host)
+ config_host_data.set('CONFIG_POSIX', host_os != 'windows')
+ config_host_data.set('CONFIG_WIN32', host_os == 'windows')
+ config_host_data.set('CONFIG_LZO', lzo.found())

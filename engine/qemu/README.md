@@ -164,6 +164,14 @@ Android NDK public API. PocketVM's initial local TCG execution path does not
 require vhost-user. This does not disable ordinary virtio devices used by
 guest machines.
 
+QEMU's `qemu_shm_alloc()` also needs an Android-specific backing file:
+Bionic does not declare POSIX `shm_open()`/`shm_unlink()`. The configure
+script uses GLib's `g_file_open_tmp()` on Android, unlinks the temporary
+pathname immediately, and keeps the file descriptor for QEMU's shared
+mapping and resize operations. This is private-file-backed shared memory,
+not POSIX named shared memory; runtime testing must still confirm the app's
+temporary directory is writable on-device.
+
 ## Part 22: QEMU Android ARM64 compilation attempt
 
 Run the compiler stage after the Part 21 configure step:

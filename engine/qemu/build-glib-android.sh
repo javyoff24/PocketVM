@@ -72,6 +72,28 @@ fi
   exit 1
 }
 
+# GLib's optional -latomic probe can incorrectly discover the CI runner's
+# x86_64 GCC libatomic.so while cross-compiling for Android ARM64. AArch64
+# provides the required lock-free atomics in the target compiler/runtime, so
+# do not add a separate libatomic dependency to Android's static GLib.
+python3 - "${SOURCE_DIR}/meson.build" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+anchor = """if cc.links(libatomic_test_code, args : '-latomic', name : 'check for -latomic')
+  atomic_dep = cc.find_library('atomic')
+endif"""
+replacement = """if host_machine.system() != 'android' and cc.links(
+    libatomic_test_code, args : '-latomic', name : 'check for -latomic')
+  atomic_dep = cc.find_library('atomic')
+endif"""
+if source.count(anchor) != 1:
+    raise SystemExit("Expected exactly one GLib optional libatomic probe")
+path.write_text(source.replace(anchor, replacement, 1))
+PY
+
 cat > "${WORK_DIR}/android-arm64.ini" <<EOF
 [binaries]
 c = '${TOOLCHAIN}/bin/aarch64-linux-android${API}-clang'

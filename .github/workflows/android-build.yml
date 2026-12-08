@@ -37,6 +37,7 @@ jobs:
           bash -n engine/qemu/verify-ndk.sh
           bash -n engine/qemu/build-termux.sh
           bash -n engine/qemu/build-pixman-android.sh
+          bash -n engine/qemu/build-glib-android.sh
 
       - name: Verify Android NDK ARM64 toolchain
         run: bash engine/qemu/verify-ndk.sh

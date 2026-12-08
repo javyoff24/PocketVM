@@ -41,10 +41,9 @@ ARCHIVE="${WORK_DIR}/glib-${VERSION}.tar.xz"
 SOURCE_DIR="${WORK_DIR}/glib-${VERSION}"
 BUILD_DIR="${WORK_DIR}/build-glib-arm64"
 URL="https://download.gnome.org/sources/glib/2.86/glib-${VERSION}.tar.xz"
-INTL_VERSION="0.5"
-INTL_SHA256="f7a1cbd7579baaf575c66f9d99fb6295e9b0684a28b095967cfda17857595303"
-INTL_ARCHIVE="${WORK_DIR}/proxy-libintl-${INTL_VERSION}.tar.gz"
-INTL_URL="https://github.com/frida/proxy-libintl/archive/refs/tags/${INTL_VERSION}.tar.gz"
+INTL_COMMIT="33934de09af6a6627eb44e310a8079df009abdbb"
+INTL_REPOSITORY="https://github.com/frida/proxy-libintl.git"
+INTL_SOURCE_DIR="${SOURCE_DIR}/subprojects/proxy-libintl"
 
 if [[ ! -s "${ARCHIVE}" ]]; then
   curl --fail --location --retry 3 "${URL}" -o "${ARCHIVE}.tmp"
@@ -56,19 +55,19 @@ if [[ ! -d "${SOURCE_DIR}" ]]; then
   tar -xJf "${ARCHIVE}" -C "${WORK_DIR}"
 fi
 
-# GLib's intl fallback is a Meson wrap. Stage its exact upstream source locally
-# so --wrap-mode=nodownload can remain enabled in offline/reproducible setup.
-mkdir -p "${SOURCE_DIR}/subprojects"
-if [[ ! -s "${INTL_ARCHIVE}" ]]; then
-  curl --fail --location --retry 3 "${INTL_URL}" -o "${INTL_ARCHIVE}.tmp"
-  mv "${INTL_ARCHIVE}.tmp" "${INTL_ARCHIVE}"
+# GLib 2.86.3 declares proxy-libintl as a pinned wrap-git subproject.
+# Pre-populate the exact directory and revision so --wrap-mode=nodownload
+# can use it without invoking Meson's network downloader.
+rm -rf "${INTL_SOURCE_DIR}"
+git clone --no-checkout "${INTL_REPOSITORY}" "${INTL_SOURCE_DIR}"
+git -C "${INTL_SOURCE_DIR}" fetch --depth 1 origin "${INTL_COMMIT}"
+git -C "${INTL_SOURCE_DIR}" checkout --detach FETCH_HEAD
+ACTUAL_INTL_COMMIT="$(git -C "${INTL_SOURCE_DIR}" rev-parse HEAD)"
+if [[ "${ACTUAL_INTL_COMMIT}" != "${INTL_COMMIT}" ]]; then
+  echo "proxy-libintl revision mismatch: expected ${INTL_COMMIT}, got ${ACTUAL_INTL_COMMIT}" >&2
+  exit 1
 fi
-echo "${INTL_SHA256}  ${INTL_ARCHIVE}" | sha256sum --check -
-if [[ ! -f "${SOURCE_DIR}/subprojects/proxy-libintl-${INTL_VERSION}/meson.build" ]]; then
-  rm -rf "${SOURCE_DIR}/subprojects/proxy-libintl-${INTL_VERSION}"
-  tar -xzf "${INTL_ARCHIVE}" -C "${SOURCE_DIR}/subprojects"
-fi
-[[ -f "${SOURCE_DIR}/subprojects/proxy-libintl-${INTL_VERSION}/meson.build" ]] || {
+[[ -f "${INTL_SOURCE_DIR}/meson.build" ]] || {
   echo "Pinned proxy-libintl source did not contain meson.build." >&2
   exit 1
 }

@@ -6,9 +6,9 @@ This directory contains the experimental QEMU build and Android integration work
 
 PocketVM currently has the VM configuration, virtual disk, ISO import, QEMU command construction, process manager, and foreground-service foundations. A runnable Android QEMU executable is **not yet included** in the APK, and guest boot/display/input have not been verified on a physical device.
 
-The NDK smoke test proves that Clang can emit an Android ARM64 PIE; it does not mean upstream QEMU is currently a drop-in Android NDK target. QEMU's host-platform configuration and dependencies need an Android/Bionic port. In particular, the upstream Meson host-OS allowlist must recognize the Android target (or a maintained Android-specific patch must provide the required platform adaptations), and GLib/Pixman plus any optional libraries must be built for the same ABI/API.
+The NDK smoke test proves that Clang can emit an Android ARM64 PIE; it does not mean upstream QEMU is currently a drop-in Android NDK target. QEMU's host-platform configuration and dependencies need an Android/Bionic port. In particular, Bionic-specific APIs and Linux host features need explicit compatibility work, and GLib/Pixman plus optional libraries must be built for the same ABI/API.
 
-Do not point the existing Termux build output at the APK staging script. Termux packages use Termux runtime paths and libraries. The next native-engine milestone is a pinned Android/Bionic patch set and reproducible NDK builds for GLib, Pixman, libslirp, and QEMU, followed by device execution tests.
+Do not point the existing Termux build output at the APK staging script. Termux packages use Termux runtime paths and libraries. The next native-engine milestone is a maintained Android/Bionic compatibility patch set and reproducible NDK builds for QEMU and its remaining dependencies, followed by device execution tests.
 
 ## Build on an ARM64 Android device
 
@@ -129,12 +129,12 @@ CI runs this audit against the pinned source revision.
 
 ## Part 20: Android Bionic host marker patch
 
-PocketVM now carries a narrowly scoped patch at `patches/0001-detect-android-bionic-host.patch`. It detects the NDK's `__ANDROID__` macro and `android/api-level.h` from the target compiler and exports `CONFIG_ANDROID` in QEMU's generated `config-host.h`. QEMU retains its Linux host classification for kernel-facing feature checks, while later source patches can use `CONFIG_ANDROID` to select Bionic-specific implementations.
+PocketVM's verifier fetches the exact upstream QEMU v11.1.4 `meson.build`, checks its Git blob identity, then applies a deterministic exact-anchor source transformation in a temporary verification workspace. The transformation probes the target compiler for `__ANDROID__` and `android/api-level.h`, then adds a `CONFIG_ANDROID` marker while retaining QEMU's `CONFIG_LINUX` host classification.
 
-Verify that the patch applies cleanly to the pinned upstream source:
+Run the verifier with:
 
 ```sh
 bash engine/qemu/verify-android-patches.sh
 ```
 
-This step checks exact upstream source identity and patch applicability. It does not yet change QEMU runtime behavior or build the QEMU executable. The patch is the foundation for subsequent Bionic compatibility fixes; do not treat `CONFIG_ANDROID` detection alone as Android port completion.
+CI confirms the pinned source anchors and transformation are valid. This is a source-transformation check only: it does not yet compile QEMU, modify a checked-in upstream patch file, change runtime behavior, or prove that QEMU runs on Android. Subsequent work must implement and compile the actual Bionic compatibility changes; do not treat `CONFIG_ANDROID` detection alone as Android port completion.

@@ -45,3 +45,10 @@ The script pins the upstream QEMU release and verifies its SHA-256 before extrac
 ## Licensing
 
 QEMU is licensed under GPL-2.0. If PocketVM distributes a QEMU binary, it must also provide the corresponding source code, license notices, and any required build modifications. See the upstream QEMU project for full terms.
+
+
+## Android NDK toolchain verification
+
+Run `bash engine/qemu/verify-ndk.sh` on a Linux x86_64 build host with Android NDK r27.2 installed (or set `ANDROID_NDK_HOME`). The script compiles a tiny API-26 AArch64 PIE and verifies its ELF machine, executable type, and Android linker path. CI runs this smoke test.
+
+Passing this check confirms only that the NDK toolchain can emit an Android ARM64 executable. It does **not** compile QEMU, build GLib/Pixman/libslirp, or prove that QEMU runs on a device. QEMU's third-party dependency build and a device-side smoke test remain required before enabling VM boot.

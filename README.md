@@ -2,7 +2,7 @@
 
 PocketVM is an open-source Android virtual machine manager. The long-term goal is to run guest operating systems locally on Android without requiring root access or a paid cloud service.
 
-> **Early development:** Part 3 adds persistent VM configuration management. The QEMU executable is not bundled in the APK yet, so guest OS booting is not available in the app.
+> **Early development:** Part 4 adds local sparse RAW virtual disks and persistent ISO document references. The QEMU executable is not bundled in the APK yet, so guest OS booting is not available.
 
 ## Project goals
 
@@ -17,7 +17,7 @@ PocketVM is an open-source Android virtual machine manager. The long-term goal i
 
 - Kotlin
 - Jetpack Compose and Material 3
-- Android Gradle Plugin
+- Android Storage Access Framework for ISO selection
 - QEMU 11.1.4 source build path for ARM64 Termux (experimental; APK integration pending)
 
 ## Requirements
@@ -36,15 +36,21 @@ Open the project in Android Studio and allow Gradle sync to complete. Run the `:
 | Android app foundation | Initial Compose app and dashboard |
 | Dashboard UI | VM list and creation flow |
 | VM configuration | Create, persist, list, and delete JSON configurations |
+| Virtual disks | Create sparse RAW disk image in app-private storage |
+| ISO management | Select, persist access to, change, and detach an ISO document |
+| QCOW2 | Pending QEMU `qemu-img` integration; not falsely labeled as supported |
 | VM lifecycle | Configuration management added; QEMU process start/stop pending |
 | QEMU engine | Experimental Termux build script and Android binary probe; APK binary pending |
-| Virtual disks / ISO manager | Planned for Part 4 |
 | Guest display and input | Planned |
 | Networking | Planned |
 
-## VM configuration behavior
+## Storage behavior
 
-VM definitions are stored as JSON files in the app-private `files/virtual-machines/<id>/` directory. Creating a VM does not yet allocate a virtual disk or download an operating-system image. The Start action reports engine availability and does not simulate a successful boot.
+Each VM can have one PocketVM-managed `disk.raw` file sized to the configured capacity. The file is sparse where supported by the underlying filesystem; actual physical storage consumption can vary by device and filesystem. Deleting a VM removes its managed disk file.
+
+ISO files are selected using Android's Storage Access Framework. PocketVM persists read permission and stores the content URI; it does not copy the ISO into app storage. Detaching an ISO releases the persisted read permission.
+
+QCOW2 is not generated yet. A valid QCOW2 image requires QEMU's `qemu-img`; a RAW file must not be renamed and presented as QCOW2.
 
 ## Important limitations
 

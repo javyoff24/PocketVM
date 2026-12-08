@@ -1,16 +1,14 @@
-# QEMU engine integration
+# PocketVM QEMU engine
 
-This directory contains the reproducible QEMU source-build entry point and Android integration notes.
+This directory contains the experimental QEMU build and Android integration work for PocketVM.
 
-## Current strategy
+## Current status
 
-- First target: Android host `arm64-v8a` (AArch64).
-- Guest system targets: `aarch64-softmmu` and `x86_64-softmmu`.
-- Initial accelerator: QEMU TCG (software emulation). No root or `/dev/kvm` access is assumed.
-- Headless QEMU is the first milestone. The Android display/input bridge will be added separately.
-- QEMU's `qemu-img` is built for later virtual-disk management.
+PocketVM currently has the VM configuration, virtual disk, ISO import, QEMU command construction, process manager, and foreground-service foundations. A runnable Android QEMU executable is **not yet included** in the APK, and guest boot/display/input have not been verified on a physical device.
 
-QEMU documents TCG system emulation for both Arm/AArch64 and x86/x86_64 guests. Cross-architecture guests will be slower than same-architecture guests.
+The NDK smoke test proves that Clang can emit an Android ARM64 PIE; it does not mean upstream QEMU is currently a drop-in Android NDK target. QEMU's host-platform configuration and dependencies need an Android/Bionic port. In particular, the upstream Meson host-OS allowlist must recognize the Android target (or a maintained Android-specific patch must provide the required platform adaptations), and GLib/Pixman plus any optional libraries must be built for the same ABI/API.
+
+Do not point the existing Termux build output at the APK staging script. Termux packages use Termux runtime paths and libraries. The next native-engine milestone is a pinned Android/Bionic patch set and reproducible NDK builds for GLib, Pixman, and QEMU, followed by device execution tests.
 
 ## Build on an ARM64 Android device
 
@@ -30,22 +28,9 @@ The script uses Termux's native Clang toolchain and Android/Bionic environment. 
 
 ## APK staging gate
 
-Run `bash engine/qemu/package-android.sh [path-to-qemu-system-aarch64]` only with a standalone Android/Bionic AArch64 executable. The script checks ELF64, little-endian AArch64, the Android linker path (when present), and refuses all dynamic dependencies until they have been audited. On success it stages the executable as `app/src/main/jniLibs/arm64-v8a/libqemu-system-aarch64.so`. The generated binary is intentionally git-ignored; it is not shipped in this repository. Gradle uses legacy JNI packaging so Android extracts the executable for `ProcessBuilder`.
+Run `bash engine/qemu/package-android.sh [path-to-qemu-system-aarch64]` only with a standalone Android/Bionic AArch64 executable. The script checks ELF64, little-endian AArch64, PIE, the Android linker path, and allows only audited Android public system dependencies: `libc.so`, `libm.so`, `libdl.so`, `liblog.so`, `libandroid.so`, `libz.so`, and `libjnigraphics.so`. Any other `DT_NEEDED` library is rejected until its ABI, API-level, licensing, and packaging requirements are reviewed. On success it stages the executable as `app/src/main/jniLibs/arm64-v8a/libqemu-system-aarch64.so`. The generated binary is git-ignored; it is not shipped in this repository. Gradle uses legacy JNI packaging so Android extracts the executable for `ProcessBuilder`.
 
 This gate does not prove runtime compatibility. A staged binary still requires a real-device smoke test, including `--version`, QEMU machine listing, shared-library resolution, and a minimal guest boot before the engine can be marked supported.
-
-## Build targets
-
-- `qemu-system-aarch64`
-- `qemu-system-x86_64`
-- `qemu-img`
-
-The script pins the upstream QEMU release and verifies its SHA-256 before extracting it.
-
-## Licensing
-
-QEMU is licensed under GPL-2.0. If PocketVM distributes a QEMU binary, it must also provide the corresponding source code, license notices, and any required build modifications. See the upstream QEMU project for full terms.
-
 
 ## Android NDK toolchain verification
 
@@ -53,17 +38,19 @@ Run `bash engine/qemu/verify-ndk.sh` on a Linux x86_64 build host with Android N
 
 Passing this check confirms only that the NDK toolchain can emit an Android ARM64 executable. It does **not** compile QEMU, build GLib/Pixman/libslirp, or prove that QEMU runs on a device. QEMU's third-party dependency build and a device-side smoke test remain required before enabling VM boot.
 
+## Build targets
 
-## Android NDK port status (important)
+- `qemu-system-aarch64`
+- `qemu-system-x86_64`
+- `qemu-img`
 
-The NDK smoke test proves that Clang can emit an Android ARM64 PIE; it does not mean upstream QEMU is currently a drop-in Android NDK target. QEMU's host-platform configuration and dependencies need an Android/Bionic port. In particular, the upstream Meson host-OS allowlist must recognize the Android target (or a maintained Android-specific patch must provide the required platform adaptations), and GLib/Pixman plus any optional libraries must be built for the same ABI/API.
+The Termux script pins the upstream QEMU release and verifies its SHA-256 before extracting it.
 
-Do not point the existing Termux build output at the APK staging script. Termux packages use Termux runtime paths and libraries. The next native-engine milestone is a pinned Android/Bionic patch set and reproducible NDK builds for GLib, Pixman, and QEMU, followed by device execution tests.
+## Licensing
 
-The APK staging gate now accepts only the Android public system dependencies `libc.so`, `libm.so`, `libdl.so`, `liblog.so`, `libandroid.so`, `libz.so`, and `libjnigraphics.so`. Any other `DT_NEEDED` library is rejected until its own ABI, API-level, licensing, and packaging requirements are reviewed. The executable must be an AArch64 ELF64 PIE using `/system/bin/linker64`.
+QEMU is licensed under GPL-2.0. If PocketVM distributes a QEMU binary, it must also provide the corresponding source code, license notices, and any required build modifications. See the upstream QEMU project for full terms.
 
-
-## Part 12: first Android NDK dependency build (Pixman)
+## Part 12: Pixman Android ARM64 build
 
 Build Pixman 0.46.4 as a static Android ARM64 library:
 
@@ -73,30 +60,29 @@ bash engine/qemu/build-pixman-android.sh
 
 Requirements: Linux x86_64 build host, Android NDK r27.2, Python 3, Meson 1.9.1, Ninja 1.13.0, curl, tar, and sha256sum. The script downloads the official Cairo release archive, verifies its pinned SHA-256, cross-compiles for Android API 26 / arm64-v8a, and installs into the ignored `engine/qemu/out/android-arm64` directory.
 
-CI runs this dependency build and fails if the static archive or public header is missing. This is the first real third-party library build for the Android target. GLib (including its Android-compatible dependencies) and the QEMU Android host-port patches are still outstanding; this milestone alone does not produce a runnable QEMU binary or enable VM boot.
-
+CI has successfully compiled and installed the Pixman static archive. This does not produce a runnable QEMU binary or enable VM boot.
 
 ## Part 13: GLib Android cross-build entry point
 
-GLib 2.86.3 is the next QEMU dependency. Its Android Meson host target is explicitly set to `android`; optional Linux-only integrations, introspection, docs, translations, and tests are disabled for the cross build.
+GLib 2.86.3 is a QEMU dependency. Its Android Meson host target is explicitly set to `android`; optional Linux-only integrations, introspection, docs, translations, and tests are disabled for the cross build.
 
-Run `bash engine/qemu/build-glib-android.sh` after Android ARM64 builds of **libffi** and **PCRE2** have been installed into `engine/qemu/out/android-arm64`. The script refuses host/Termux dependency leakage by restricting pkg-config lookup to that Android prefix and using Meson's `--wrap-mode=nofallback`. It verifies the official GNOME archive SHA-256 and requires the GLib, GObject, and GIO static archives after installation.
+Run `bash engine/qemu/build-glib-android.sh` after Android ARM64 builds of **libffi** and **PCRE2** have been installed into `engine/qemu/out/android-arm64`. The script restricts pkg-config lookup to that Android prefix and uses Meson's `--wrap-mode=nofallback`. It verifies the official GNOME archive SHA-256 and requires the GLib, GObject, and GIO static archives after installation.
 
-**Dependency blocker:** GLib's GObject build requires libffi, and GLib's regex implementation requires PCRE2. The GLib build script intentionally does not silently fetch an unpinned fallback or use host libraries. The immutable Android libffi and PCRE2 build recipes must be added before this GLib script can complete. This stage adds and documents the controlled GLib build entry point; it does not claim GLib has already been compiled.
-
+The GLib build remains gated until both Android-target prerequisites are actually built. It must not silently use host libraries.
 
 ## Part 14: libffi Android ARM64 build
 
-The GLib dependency chain now has a reproducible libffi build entry point:
+Build the static PIC libffi v3.4.8 archive:
 
 ```sh
 bash engine/qemu/build-libffi-android.sh
 ```
 
-The script checks out the immutable upstream libffi v3.4.8 tag target commit `6a99edb8082f75e523e0d6ebaba42218b80e10c8`, verifies the checked-out commit, then builds a static PIC archive with the Android NDK clang for arm64-v8a / API 26. It installs `libffi.a` and `libffi.pc` into the shared Android dependency prefix. CI installs the required Autotools and runs this build after Pixman.
+The script checks out immutable upstream commit `6a99edb8082f75e523e0d6ebaba42218b80e10c8`, verifies the checked-out commit, then builds for arm64-v8a / API 26 and installs `libffi.a` plus `libffi.pc` into the Android dependency prefix.
 
-**PCRE2 remains a separate prerequisite.** GLib's Meson wrap pins PCRE2 10.44 source hash `d34f02e113cf7193a1ebf2770d3ac527088d485d4e047ed10e5d217c6ef5de96`, but a verified Android cross-build recipe and the correct static-library options still need to be added. The GLib build intentionally remains gated until both Android libffi and Android PCRE2 are available. No GLib or QEMU executable is claimed as built by this part.
+### libffi Autoconf compatibility fix
 
+The first CI build failed because the pinned libffi `configure.ac` calls the legacy `LT_SYS_SYMBOL_USCORE` macro, which is no longer supplied by the current libtool release on the GitHub runner. The Android build script now replaces that obsolete probe with `sys_symbol_underscore=no` before running `autogen.sh`. This is the correct setting for Android ARM64 ELF symbol naming; it avoids suppressing the Autoconf error with a no-op macro definition. The updated build must still pass CI before libffi is considered built.
 
 ## Part 15: PCRE2 Android ARM64 build
 
@@ -106,11 +92,10 @@ Build the PCRE2 10.44 8-bit static library:
 bash engine/qemu/build-pcre2-android.sh
 ```
 
-The script checks out immutable upstream tag commit `6ae58beca071f13ccfed31d03b3f479ab520639b`, uses the official Android NDK CMake toolchain for arm64-v8a / API 26, and builds only the 8-bit static library with PIC. 16-bit, 32-bit, JIT, pcre2grep, and tests are disabled to keep the dependency focused. It verifies `libpcre2-8.a` and `libpcre2-8.pc` in the Android prefix. CI runs this after libffi.
+The script checks out immutable upstream commit `6ae58beca071f13ccfed31d03b3f479ab520639b`, uses the official Android NDK CMake toolchain for arm64-v8a / API 26, and builds only the 8-bit static library with PIC. The 16-bit, 32-bit, JIT, pcre2grep, and test targets are disabled. It verifies `libpcre2-8.a` and `libpcre2-8.pc` in the Android prefix.
 
-With Pixman, libffi, and PCRE2 build recipes in place, the declared GLib prerequisites now have Android-target build entry points. The GLib build script can be attempted next, but must be validated by CI before it is treated as complete. The QEMU Android/Bionic host-port patch set and remaining dependencies are still outstanding; no bootable QEMU binary is produced by this part.
+CI now builds PCRE2 before libffi so the PCRE2 result is reported independently even if libffi bootstrap fails. The PCRE2 build has not yet been confirmed successful in the workflow logs available at the time of this change.
 
+## Next dependency milestone
 
-### CI correction — libffi build is not passing yet
-
-The first full libffi CI attempt reached the libffi bootstrap step and failed during Autoconf with `possibly undefined macro: LT_SYS_SYMBOL_USCORE`. Pixman completed successfully in that same run. Therefore libffi must **not** be considered built yet. The bootstrap/toolchain issue needs a separate fix before GLib can run; PCRE2's build can be validated independently.
+After both libffi and PCRE2 pass their Android ARM64 CI builds, run and validate the GLib cross-build. Pixman has passed CI; libffi and PCRE2 remain pending. The QEMU Android/Bionic host-port patch set and remaining dependencies are still outstanding. No bootable QEMU binary is produced by these dependency recipes.

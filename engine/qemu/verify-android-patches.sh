@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Verify the PocketVM Android marker patch against the pinned upstream source.
+# Apply and verify the Android/Bionic marker against the exact pinned QEMU source.
 QEMU_TAG="${QEMU_TAG:-v11.1.4}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WORK_DIR="${ROOT_DIR}/engine/qemu/work/android-patch-check"
-PATCH_FILE="${ROOT_DIR}/engine/qemu/patches/0001-detect-android-bionic-host.patch"
 BASE_URL="https://raw.githubusercontent.com/qemu/qemu/${QEMU_TAG}"
 
-for tool in curl git grep; do
+for tool in curl git python3 grep; do
   command -v "${tool}" >/dev/null 2>&1 || { echo "Missing required tool: ${tool}" >&2; exit 1; }
 done
-[[ -s "${PATCH_FILE}" ]] || { echo "Android QEMU patch is missing." >&2; exit 1; }
 
 rm -rf "${WORK_DIR}"
 mkdir -p "${WORK_DIR}/source"
@@ -26,12 +24,46 @@ if [[ "${QEMU_TAG}" == "v11.1.4" ]]; then
   }
 fi
 
-cd "${WORK_DIR}/source"
-git apply --recount --check "${PATCH_FILE}"
-git apply --recount "${PATCH_FILE}"
+python3 - "${WORK_DIR}/source/meson.build" <<'PY'
+from pathlib import Path
+import sys
 
-grep -Fq "android_host = cc.compiles(" meson.build
-grep -Fq "config_host_data.set('CONFIG_ANDROID', android_host)" meson.build
+path = Path(sys.argv[1])
+source = path.read_text()
 
-echo "Android Bionic marker patch applies cleanly to QEMU ${QEMU_TAG}."
-echo "This validates patch applicability only; it does not compile QEMU."
+compiler_anchor = "cc = meson.get_compiler('c')\n"
+config_anchor = "config_host_data.set('CONFIG_LINUX', host_os == 'linux')\n"
+
+if source.count(compiler_anchor) != 1:
+    raise SystemExit("Expected exactly one QEMU C compiler anchor")
+if source.count(config_anchor) != 1:
+    raise SystemExit("Expected exactly one QEMU CONFIG_LINUX anchor")
+if "android_host = cc.compiles(" in source:
+    raise SystemExit("Android marker is already present; refusing duplicate patch")
+
+marker = """
+# Android uses the Linux kernel ABI but the Bionic C library. Keep QEMU's
+# existing Linux host feature selection, while exposing a separate marker
+# for source files that need Bionic-specific compatibility code.
+android_host = cc.compiles('''
+#ifndef __ANDROID__
+# error "not an Android compiler"
+#endif
+#include <android/api-level.h>
+int main(void) { return __ANDROID_API__ < 1; }
+''', name: 'Android Bionic host')
+"""
+source = source.replace(compiler_anchor, compiler_anchor + marker, 1)
+source = source.replace(
+    config_anchor,
+    config_anchor + "config_host_data.set('CONFIG_ANDROID', android_host)\n",
+    1,
+)
+path.write_text(source)
+PY
+
+grep -Fq "android_host = cc.compiles(" "${WORK_DIR}/source/meson.build"
+grep -Fq "config_host_data.set('CONFIG_ANDROID', android_host)" "${WORK_DIR}/source/meson.build"
+
+echo "Android Bionic marker applies to QEMU ${QEMU_TAG} using exact source anchors."
+echo "This validates source transformation only; it does not compile QEMU."

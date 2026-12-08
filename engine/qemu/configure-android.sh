@@ -212,14 +212,22 @@ shm_block = """    fd = shm_open(shm_name->str, oflag, mode);
 if source.count(shm_block) != 1:
     raise SystemExit("Expected exactly one POSIX shm_open/shm_unlink block")
 source = source.replace(shm_block, shm_block + "#endif /* CONFIG_ANDROID */\n", 1)
+path.write_text(source)
+PY
+
 # Android NDK headers may define STATX_DIOALIGN from kernel UAPI headers
-# without declaring the libc statx() wrapper. Use QEMU's existing ioctl and
-# conservative alignment-probing fallbacks on Android instead.
-statx_anchor = "#if defined(__linux__) && defined(STATX_DIOALIGN)"
-if source.count(statx_anchor) != 1:
-    raise SystemExit("Expected exactly one QEMU STATX_DIOALIGN feature guard")
+# without declaring the libc statx() wrapper. The probe lives in block/file-posix.c.
+python3 - "${SOURCE_DIR}/block/file-posix.c" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+anchor = "#if defined(__linux__) && defined(STATX_DIOALIGN)"
+if source.count(anchor) != 1:
+    raise SystemExit("Expected exactly one QEMU STATX_DIOALIGN guard in block/file-posix.c")
 source = source.replace(
-    statx_anchor,
+    anchor,
     "#if defined(__linux__) && !defined(__ANDROID__) && defined(STATX_DIOALIGN)",
     1,
 )
@@ -227,6 +235,7 @@ path.write_text(source)
 PY
 
 export PKG_CONFIG_PATH="${PC_DIR}"
+
 export PKG_CONFIG_LIBDIR="${PC_DIR}"
 export PKG_CONFIG_ALLOW_CROSS=1
 export CPPFLAGS="-I${PREFIX}/include ${CPPFLAGS:-}"

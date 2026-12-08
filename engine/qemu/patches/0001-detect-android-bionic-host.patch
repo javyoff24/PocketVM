@@ -2,7 +2,7 @@ diff --git a/meson.build b/meson.build
 index 38bb8b462c7fd6dc3b138e0b0fd58e934e79196c..0000000000000000000000000000000000000000 100644
 --- a/meson.build
 +++ b/meson.build
-@@ -31,6 +31,15 @@ sh = find_program('sh')
+@@ -31,5 +31,18 @@ sh = find_program('sh')
  python = import('python').find_installation()
  
  cc = meson.get_compiler('c')
@@ -21,7 +21,7 @@ index 38bb8b462c7fd6dc3b138e0b0fd58e934e79196c..00000000000000000000000000000000
  all_languages = ['c']
  enable_cpp = host_os == 'windows' or get_option('plugins')
  if enable_cpp and add_languages('cpp', required: false, native: false)
-@@ -2441,6 +2450,7 @@ config_host_data.set('CONFIG_FUZZ', get_option('fuzzing'))
+@@ -2441,7 +2450,8 @@ config_host_data.set('CONFIG_FUZZ', get_option('fuzzing'))
  config_host_data.set('CONFIG_GCOV', get_option('b_coverage'))
  config_host_data.set('CONFIG_LIBUDEV', libudev.found())
  config_host_data.set('CONFIG_LINUX', host_os == 'linux')

@@ -154,3 +154,15 @@ Because the configure command disables automatic downloads, the script pre-fetch
 The Android source transformation also skips QEMU's `librt` fallback when `shm_open` is unavailable: Android Bionic provides neither POSIX `shm_open` nor a separate `librt`. This avoids asking the NDK linker for a library that does not exist; it does not add POSIX shared-memory support. Any QEMU code that needs that facility still requires separate Android compatibility work.
 
 The script deliberately stops after Meson generates `config-host.h`; CI verifies that the generated header includes `CONFIG_ANDROID`. This is a real QEMU configure-stage check, not a QEMU compile, APK integration, executable launch, or guest boot. Those remain separate milestones.
+
+## Part 22: QEMU Android ARM64 compilation attempt
+
+Run the compiler stage after the Part 21 configure step:
+
+```sh
+bash engine/qemu/build-qemu-android.sh
+```
+
+The script builds the `qemu-system-aarch64` Ninja target with the configured Android NDK cross toolchain, validates that the output is an ELF64 AArch64 executable, and installs it under the ignored `engine/qemu/out/android-arm64/qemu/bin` directory. CI runs this after the pinned dependency builds and QEMU configuration.
+
+A successful compile is not yet APK integration or proof of runtime compatibility. The binary must still pass the stricter Android ELF/dependency packaging gate, be exercised on a physical ARM64 Android device, and boot a test guest before PocketVM can claim guest-OS support.

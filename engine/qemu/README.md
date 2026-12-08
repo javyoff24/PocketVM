@@ -96,3 +96,16 @@ bash engine/qemu/build-libffi-android.sh
 The script checks out the immutable upstream libffi v3.4.8 tag target commit `6a99edb8082f75e523e0d6ebaba42218b80e10c8`, verifies the checked-out commit, then builds a static PIC archive with the Android NDK clang for arm64-v8a / API 26. It installs `libffi.a` and `libffi.pc` into the shared Android dependency prefix. CI installs the required Autotools and runs this build after Pixman.
 
 **PCRE2 remains a separate prerequisite.** GLib's Meson wrap pins PCRE2 10.44 source hash `d34f02e113cf7193a1ebf2770d3ac527088d485d4e047ed10e5d217c6ef5de96`, but a verified Android cross-build recipe and the correct static-library options still need to be added. The GLib build intentionally remains gated until both Android libffi and Android PCRE2 are available. No GLib or QEMU executable is claimed as built by this part.
+
+
+## Part 15: PCRE2 Android ARM64 build
+
+Build the PCRE2 10.44 8-bit static library:
+
+```sh
+bash engine/qemu/build-pcre2-android.sh
+```
+
+The script checks out immutable upstream tag commit `6ae58beca071f13ccfed31d03b3f479ab520639b`, uses the official Android NDK CMake toolchain for arm64-v8a / API 26, and builds only the 8-bit static library with PIC. 16-bit, 32-bit, JIT, pcre2grep, and tests are disabled to keep the dependency focused. It verifies `libpcre2-8.a` and `libpcre2-8.pc` in the Android prefix. CI runs this after libffi.
+
+With Pixman, libffi, and PCRE2 build recipes in place, the declared GLib prerequisites now have Android-target build entry points. The GLib build script can be attempted next, but must be validated by CI before it is treated as complete. The QEMU Android/Bionic host-port patch set and remaining dependencies are still outstanding; no bootable QEMU binary is produced by this part.

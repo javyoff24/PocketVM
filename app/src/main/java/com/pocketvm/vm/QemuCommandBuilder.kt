@@ -11,7 +11,7 @@ import java.io.File
  * required before the app can launch a guest.
  */
 object QemuCommandBuilder {
-    fun build(vm: VirtualMachine, disk: File, iso: File? = null): List<String> {
+    fun build(vm: VirtualMachine, disk: File, iso: File? = null, executable: File? = null): List<String> {
         require(vm.architecture == "aarch64" || vm.architecture == "x86_64") {
             "Unsupported guest architecture: ${vm.architecture}"
         }
@@ -20,10 +20,16 @@ object QemuCommandBuilder {
         require(disk.isFile && disk.canRead()) { "Virtual disk is missing or unreadable." }
         if (iso != null) require(iso.isFile && iso.canRead()) { "ISO is missing or unreadable." }
 
-        val binary = when (vm.architecture) {
+        val binaryName = when (vm.architecture) {
             "aarch64" -> "qemu-system-aarch64"
             else -> "qemu-system-x86_64"
         }
+        if (executable != null) {
+            require(executable.isFile && executable.canExecute()) {
+                "QEMU executable is missing or not executable."
+            }
+        }
+        val binary = executable?.absolutePath ?: binaryName
 
         return buildList {
             add(binary)

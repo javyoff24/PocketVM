@@ -42,6 +42,7 @@ jobs:
           bash -n engine/qemu/build-pixman-android.sh
           bash -n engine/qemu/build-glib-android.sh
           bash -n engine/qemu/build-libffi-android.sh
+          bash -n engine/qemu/build-pcre2-android.sh
 
       - name: Verify Android NDK ARM64 toolchain
         run: bash engine/qemu/verify-ndk.sh
@@ -61,6 +62,11 @@ jobs:
         env:
           JOBS: '2'
         run: bash engine/qemu/build-libffi-android.sh
+
+      - name: Build PCRE2 for Android ARM64
+        env:
+          JOBS: '2'
+        run: bash engine/qemu/build-pcre2-android.sh
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

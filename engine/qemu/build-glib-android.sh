@@ -67,6 +67,10 @@ endian = 'little'
 
 [properties]
 needs_exe_wrapper = true
+
+[built-in options]
+c_args = ['-I${PREFIX}/include']
+c_link_args = ['-L${PREFIX}/lib']
 EOF
 
 rm -rf "${BUILD_DIR}"

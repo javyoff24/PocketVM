@@ -68,7 +68,7 @@ GLib 2.86.3 is a QEMU dependency. Its Android Meson host target is explicitly se
 
 Run `bash engine/qemu/build-glib-android.sh` after Android ARM64 builds of **libffi** and **PCRE2** have been installed into `engine/qemu/out/android-arm64`. The script restricts pkg-config lookup to that Android prefix and uses Meson's `--wrap-mode=nofallback`. It verifies the official GNOME archive SHA-256 and requires the GLib, GObject, and GIO static archives after installation.
 
-The GLib build remains gated until both Android-target prerequisites are actually built. It must not silently use host libraries.
+The GLib build is now included in CI after the pinned Android ARM64 libffi and PCRE2 builds. It must not silently use host libraries. A successful run is required before GLib is considered built.
 
 ## Part 14: libffi Android ARM64 build
 
@@ -82,7 +82,7 @@ The script checks out immutable upstream commit `6a99edb8082f75e523e0d6ebaba4221
 
 ### libffi Autoconf compatibility fix
 
-The first CI build failed because the pinned libffi `configure.ac` calls the legacy `LT_SYS_SYMBOL_USCORE` macro, which is no longer supplied by the current libtool release on the GitHub runner. The Android build script now replaces that obsolete probe with `sys_symbol_underscore=no` before running `autogen.sh`. This is the correct setting for Android ARM64 ELF symbol naming; it avoids suppressing the Autoconf error with a no-op macro definition. The updated build must still pass CI before libffi is considered built.
+The first CI build failed because the pinned libffi `configure.ac` calls the legacy `LT_SYS_SYMBOL_USCORE` macro, which is no longer supplied by the current libtool release on the GitHub runner. The Android build script now replaces that obsolete probe with `sys_symbol_underscore=no` before running `autogen.sh`. The updated Android ARM64 libffi build has passed CI.
 
 ## Part 15: PCRE2 Android ARM64 build
 
@@ -94,8 +94,8 @@ bash engine/qemu/build-pcre2-android.sh
 
 The script checks out immutable upstream commit `6ae58beca071f13ccfed31d03b3f479ab520639b`, uses the official Android NDK CMake toolchain for arm64-v8a / API 26, and builds only the 8-bit static library with PIC. The 16-bit, 32-bit, JIT, pcre2grep, and test targets are disabled. It verifies `libpcre2-8.a` and `libpcre2-8.pc` in the Android prefix.
 
-CI now builds PCRE2 before libffi so the PCRE2 result is reported independently even if libffi bootstrap fails. The PCRE2 build has not yet been confirmed successful in the workflow logs available at the time of this change.
+CI builds PCRE2 before libffi so its result is reported independently. The PCRE2 Android ARM64 build has passed CI.
 
 ## Next dependency milestone
 
-After both libffi and PCRE2 pass their Android ARM64 CI builds, run and validate the GLib cross-build. Pixman has passed CI; libffi and PCRE2 remain pending. The QEMU Android/Bionic host-port patch set and remaining dependencies are still outstanding. No bootable QEMU binary is produced by these dependency recipes.
+Pixman, PCRE2, and libffi have passed Android ARM64 CI builds. GLib is now built in the same workflow and remains pending its first successful CI result. The QEMU Android/Bionic host-port patch set and remaining dependencies are still outstanding. No bootable QEMU binary is produced by these dependency recipes.

@@ -1,9 +1,14 @@
 package com.pocketvm
 
 import android.app.ActivityManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,8 +34,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pocketvm.vm.QemuEngine
+import com.pocketvm.vm.VirtualDiskRepository
 import com.pocketvm.vm.VirtualMachine
 import com.pocketvm.vm.VirtualMachineRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Ink = Color(0xFF17191D)
 private val Muted = Color(0xFF737984)
@@ -52,13 +61,33 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PocketVmApp() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val repository = remember(context) { VirtualMachineRepository(context) }
+    val diskRepository = remember(context) { VirtualDiskRepository(context) }
     val machines = remember { mutableStateListOf<VirtualMachine>() }
     var selectedTab by remember { mutableIntStateOf(0) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<VirtualMachine?>(null) }
+    var pendingIsoVmId by remember { mutableStateOf<String?>(null) }
+    var storageRefresh by remember { mutableIntStateOf(0) }
     val engineStatus = remember(context) { QemuEngine.inspect(context) }
+
+    val isoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val vmId = pendingIsoVmId
+        pendingIsoVmId = null
+        if (uri != null && vmId != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val name = queryDisplayName(uri) ?: "Selected ISO"
+                repository.attachIso(vmId, uri.toString(), name).getOrThrow()
+                val index = machines.indexOfFirst { it.id == vmId }
+                if (index >= 0) machines[index] = repository.list().first { it.id == vmId }
+                storageRefresh++
+                notice = "ISO attached: $name"
+            }.onFailure { notice = it.message ?: "Could not attach this file." }
+        }
+    }
 
     LaunchedEffect(repository) {
         machines.clear()
@@ -75,9 +104,7 @@ private fun PocketVmApp() {
                     machines.add(0, result.getOrThrow())
                     notice = "Virtual machine configuration saved."
                     showCreateDialog = false
-                } else {
-                    notice = result.exceptionOrNull()?.message ?: "Could not save VM."
-                }
+                } else notice = result.exceptionOrNull()?.message ?: "Could not save VM."
             }
         )
     }
@@ -86,13 +113,14 @@ private fun PocketVmApp() {
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text("Delete ${vm.name}?") },
-            text = { Text("This removes the VM configuration. Virtual disk files are not created in this version.") },
+            text = { Text("This removes the VM configuration and its PocketVM-managed disk file.") },
             confirmButton = {
                 TextButton(onClick = {
+                    diskRepository.deleteDisk(vm.id)
                     repository.delete(vm.id)
                     machines.removeAll { it.id == vm.id }
                     pendingDelete = null
-                    notice = "VM configuration deleted."
+                    notice = "VM and its managed disk were deleted."
                 }) { Text("Delete", color = Color(0xFFB42318)) }
             },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } }
@@ -127,11 +155,44 @@ private fun PocketVmApp() {
                     "QEMU engine is not installed in this APK yet. Your VM configuration is saved."
                 } },
                 { pendingDelete = it })
-            1 -> PlaceholderScreen("Storage", "Virtual disk creation and ISO management are coming in Part 4.", Modifier.padding(padding))
+            1 -> StorageScreen(
+                machines = machines,
+                diskRepository = diskRepository,
+                refreshKey = storageRefresh,
+                modifier = Modifier.padding(padding),
+                onCreateDisk = { vm ->
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { diskRepository.createRawDisk(vm) }
+                        notice = result.fold(
+                            onSuccess = { "Created sparse RAW disk: ${it.name} (${vm.diskGb} GB)." },
+                            onFailure = { it.message ?: "Could not create virtual disk." }
+                        )
+                        storageRefresh++
+                    }
+                },
+                onPickIso = { vm -> pendingIsoVmId = vm.id; isoPicker.launch(arrayOf("*/*")) },
+                onRemoveIso = { vm ->
+                    runCatching {
+                        vm.isoUri?.let { uri ->
+                            context.contentResolver.releasePersistableUriPermission(Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        repository.detachIso(vm.id).getOrThrow()
+                        val index = machines.indexOfFirst { it.id == vm.id }
+                        if (index >= 0) machines[index] = repository.list().first { it.id == vm.id }
+                        storageRefresh++
+                        notice = "ISO detached."
+                    }.onFailure { notice = it.message ?: "Could not detach ISO." }
+                }
+            )
             else -> PlaceholderScreen("Settings", "Rootless mode · Local VM configuration · QEMU TCG planned", Modifier.padding(padding))
         }
     }
 }
+
+private fun android.content.Context.queryDisplayName(uri: Uri): String? =
+    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    }
 
 @Composable
 private fun Dashboard(
@@ -188,9 +249,7 @@ private fun Dashboard(
                 }
             }
         } else {
-            items(machines, key = { it.id }) { vm ->
-                VmCard(vm, { onStart(vm) }, { onDelete(vm) })
-            }
+            items(machines, key = { it.id }) { vm -> VmCard(vm, { onStart(vm) }, { onDelete(vm) }) }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
@@ -240,6 +299,72 @@ private fun VmCard(vm: VirtualMachine, onStart: () -> Unit, onDelete: () -> Unit
                     Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(18.dp)); Text(" Start")
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun StorageScreen(
+    machines: List<VirtualMachine>,
+    diskRepository: VirtualDiskRepository,
+    refreshKey: Int,
+    modifier: Modifier = Modifier,
+    onCreateDisk: (VirtualMachine) -> Unit,
+    onPickIso: (VirtualMachine) -> Unit,
+    onRemoveIso: (VirtualMachine) -> Unit
+) {
+    var diskStates by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    LaunchedEffect(machines, refreshKey) {
+        diskStates = machines.associate { it.id to diskRepository.hasDisk(it.id) }
+    }
+    LazyColumn(modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Spacer(Modifier.height(20.dp))
+            Text("Storage", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text("Virtual disks and installation media", color = Muted, fontSize = 14.sp)
+        }
+        if (machines.isEmpty()) {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Text("Create a virtual machine first to manage its storage.", Modifier.padding(20.dp), color = Muted)
+                }
+            }
+        } else {
+            items(machines, key = { it.id }) { vm ->
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(vm.name, fontWeight = FontWeight.SemiBold, color = Ink)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Storage, null, tint = Accent)
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text("Virtual disk", color = Ink, fontWeight = FontWeight.Medium)
+                                Text(if (diskStates[vm.id] == true) "RAW image · ${vm.diskGb} GB" else "Not created · ${vm.diskGb} GB planned", color = Muted, fontSize = 12.sp)
+                            }
+                            if (diskStates[vm.id] == true) {
+                                Text("Ready", color = Color(0xFF16803C), fontSize = 12.sp)
+                            } else {
+                                OutlinedButton(onClick = { onCreateDisk(vm) }) { Text("Create") }
+                            }
+                        }
+                        Divider(color = Color(0xFFE8EAED))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Add, null, tint = Accent)
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text("Installation ISO", color = Ink, fontWeight = FontWeight.Medium)
+                                Text(vm.isoName ?: "No ISO attached", color = Muted, fontSize = 12.sp, maxLines = 1)
+                            }
+                            TextButton(onClick = { onPickIso(vm) }) { Text(if (vm.isoUri == null) "Select" else "Change") }
+                        }
+                        if (vm.isoUri != null) {
+                            TextButton(onClick = { onRemoveIso(vm) }) { Text("Detach ISO", color = Color(0xFFB42318)) }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Text("RAW disk images are created locally as sparse files. QCOW2 creation requires qemu-img and will be added with the QEMU engine integration.", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -297,9 +422,7 @@ private fun ChoiceField(label: String, selected: String, choices: List<String>, 
                 Text(selected, modifier = Modifier.weight(1f)); Text("⌄")
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                choices.forEach { choice ->
-                    DropdownMenuItem(text = { Text(choice) }, onClick = { onSelect(choice); expanded = false })
-                }
+                choices.forEach { choice -> DropdownMenuItem(text = { Text(choice) }, onClick = { onSelect(choice); expanded = false }) }
             }
         }
     }

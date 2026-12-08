@@ -11,3 +11,7 @@ captures/
 
 # Locally staged QEMU executable (large GPL-2.0 binary; build and publish source separately)
 /app/src/main/jniLibs/
+
+# Generated native dependency sources, build trees, and Android sysroot
+/engine/qemu/work/
+/engine/qemu/out/

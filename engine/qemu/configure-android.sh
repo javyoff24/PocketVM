@@ -148,6 +148,73 @@ source = source.replace(rt_anchor, rt_replacement, 1)
 path.write_text(source)
 PY
 
+# Android Bionic does not expose POSIX shm_open/shm_unlink. QEMU still
+# compiles qemu_shm_alloc(), so use GLib's private temporary-file helper on
+# Android; unlink immediately and keep the fd for shared mmap/ftruncate.
+python3 - "${SOURCE_DIR}/util/oslib-posix.c" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+anchor = """int qemu_shm_alloc(size_t size, Error **errp)
+{
+    g_autoptr(GString) shm_name = g_string_new(NULL);
+    int fd, oflag, cur_sequence;
+    static int sequence;
+    mode_t mode;
+
+    cur_sequence = qatomic_fetch_inc(&sequence);"""
+replacement = """int qemu_shm_alloc(size_t size, Error **errp)
+{
+    int fd;
+#ifdef CONFIG_ANDROID
+    g_autoptr(GError) tmp_error = NULL;
+    g_autofree gchar *tmp_name = NULL;
+
+    fd = g_file_open_tmp("qemu-XXXXXX", &tmp_name, &tmp_error);
+    if (fd < 0) {
+        error_setg(errp, "failed to create private shared-memory backing file: %s",
+                   tmp_error ? tmp_error->message : "unknown GLib error");
+        return -1;
+    }
+    if (unlink(tmp_name) < 0) {
+        int saved_errno = errno;
+        close(fd);
+        error_setg_errno(errp, saved_errno,
+                         "failed to unlink shared-memory backing file");
+        return -1;
+    }
+#else
+    g_autoptr(GString) shm_name = g_string_new(NULL);
+    int oflag, cur_sequence;
+    static int sequence;
+    mode_t mode;
+
+    cur_sequence = qatomic_fetch_inc(&sequence);"""
+if source.count(anchor) != 1:
+    raise SystemExit("Expected exactly one qemu_shm_alloc function anchor")
+source = source.replace(anchor, replacement, 1)
+shm_block = """    fd = shm_open(shm_name->str, oflag, mode);
+    if (fd < 0) {
+        error_setg_errno(errp, errno,
+                         "failed to create POSIX shared memory");
+        return -1;
+    }
+
+    /*
+     * We have the file descriptor, so we no longer need to expose the
+     * POSIX shared memory object. However it will remain allocated as long as
+     * there are file descriptors pointing to it.
+     */
+    shm_unlink(shm_name->str);
+"""
+if source.count(shm_block) != 1:
+    raise SystemExit("Expected exactly one POSIX shm_open/shm_unlink block")
+source = source.replace(shm_block, shm_block + "#endif /* CONFIG_ANDROID */\n", 1)
+path.write_text(source)
+PY
+
 export PKG_CONFIG_PATH="${PC_DIR}"
 export PKG_CONFIG_LIBDIR="${PC_DIR}"
 export PKG_CONFIG_ALLOW_CROSS=1

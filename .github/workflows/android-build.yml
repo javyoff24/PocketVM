@@ -47,6 +47,7 @@ jobs:
           bash -n engine/qemu/build-libslirp-android.sh
           bash -n engine/qemu/audit-android-port.sh
           bash -n engine/qemu/verify-android-patches.sh
+          bash -n engine/qemu/configure-android.sh
 
       - name: Audit pinned upstream QEMU Android host assumptions
         run: bash engine/qemu/audit-android-port.sh
@@ -94,6 +95,11 @@ jobs:
         env:
           JOBS: '2'
         run: bash engine/qemu/build-libslirp-android.sh
+
+      - name: Configure QEMU for Android ARM64
+        env:
+          JOBS: '2'
+        run: bash engine/qemu/configure-android.sh
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4

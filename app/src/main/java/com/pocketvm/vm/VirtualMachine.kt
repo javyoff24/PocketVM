@@ -11,12 +11,15 @@ data class VirtualMachine(
     val ramMb: Int,
     val cpuCores: Int,
     val diskGb: Int,
-    val createdAt: Long
+    val createdAt: Long,
+    val isoUri: String? = null,
+    val isoName: String? = null
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("guestOs", guestOs)
         .put("architecture", architecture).put("ramMb", ramMb)
-        .put("cpuCores", cpuCores).put("diskGb", diskGb).put("createdAt", createdAt)
+        .put("cpuCores", cpuCores).put("diskGb", diskGb)
+        .put("createdAt", createdAt).put("isoUri", isoUri).put("isoName", isoName)
 
     companion object {
         fun new(name: String, guestOs: String, architecture: String, ramMb: Int, cpuCores: Int, diskGb: Int) =
@@ -26,7 +29,9 @@ data class VirtualMachine(
             id = json.getString("id"), name = json.getString("name"),
             guestOs = json.getString("guestOs"), architecture = json.getString("architecture"),
             ramMb = json.getInt("ramMb"), cpuCores = json.getInt("cpuCores"),
-            diskGb = json.getInt("diskGb"), createdAt = json.optLong("createdAt", 0L)
+            diskGb = json.getInt("diskGb"), createdAt = json.optLong("createdAt", 0L),
+            isoUri = json.optString("isoUri").takeIf { it.isNotBlank() && it != "null" },
+            isoName = json.optString("isoName").takeIf { it.isNotBlank() && it != "null" }
         )
     }
 }

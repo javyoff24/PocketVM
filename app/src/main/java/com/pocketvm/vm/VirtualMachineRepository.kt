@@ -37,13 +37,13 @@ class VirtualMachineRepository(context: Context) {
     }
 
     @Synchronized
-    fun attachIso(id: String, uri: String, displayName: String): Result<VirtualMachine> = update(id) {
-        it.copy(isoUri = uri, isoName = displayName)
+    fun attachIso(id: String, uri: String, displayName: String, localPath: String): Result<VirtualMachine> = update(id) {
+        it.copy(isoUri = uri, isoName = displayName, isoLocalPath = localPath)
     }
 
     @Synchronized
     fun detachIso(id: String): Result<VirtualMachine> = update(id) {
-        it.copy(isoUri = null, isoName = null)
+        it.copy(isoUri = null, isoName = null, isoLocalPath = null)
     }
 
     private fun update(id: String, transform: (VirtualMachine) -> VirtualMachine): Result<VirtualMachine> = runCatching {

@@ -27,8 +27,8 @@ if [[ "${QEMU_TAG}" == "v11.1.4" ]]; then
 fi
 
 cd "${WORK_DIR}/source"
-patch --batch --forward --dry-run -p1 < "${PATCH_FILE}"
-patch --batch --forward -p1 < "${PATCH_FILE}"
+patch --recount --batch --forward --dry-run -p1 < "${PATCH_FILE}"
+patch --recount --batch --forward -p1 < "${PATCH_FILE}"
 
 grep -Fq "android_host = cc.compiles(" meson.build
 grep -Fq "config_host_data.set('CONFIG_ANDROID', android_host)" meson.build

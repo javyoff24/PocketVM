@@ -41,6 +41,7 @@ jobs:
           bash -n engine/qemu/build-termux.sh
           bash -n engine/qemu/build-pixman-android.sh
           bash -n engine/qemu/build-glib-android.sh
+          bash -n engine/qemu/build-libiconv-android.sh
           bash -n engine/qemu/build-libffi-android.sh
           bash -n engine/qemu/build-pcre2-android.sh
 
@@ -69,6 +70,11 @@ jobs:
         env:
           JOBS: '2'
         run: bash engine/qemu/build-libffi-android.sh
+
+      - name: Build GNU libiconv for Android ARM64
+        env:
+          JOBS: '2'
+        run: bash engine/qemu/build-libiconv-android.sh
 
       - name: Build GLib for Android ARM64
         env:

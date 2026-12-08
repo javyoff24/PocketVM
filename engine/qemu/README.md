@@ -61,3 +61,16 @@ The NDK smoke test proves that Clang can emit an Android ARM64 PIE; it does not 
 Do not point the existing Termux build output at the APK staging script. Termux packages use Termux runtime paths and libraries. The next native-engine milestone is a pinned Android/Bionic patch set and reproducible NDK builds for GLib, Pixman, and QEMU, followed by device execution tests.
 
 The APK staging gate now accepts only the Android public system dependencies `libc.so`, `libm.so`, `libdl.so`, `liblog.so`, `libandroid.so`, `libz.so`, and `libjnigraphics.so`. Any other `DT_NEEDED` library is rejected until its own ABI, API-level, licensing, and packaging requirements are reviewed. The executable must be an AArch64 ELF64 PIE using `/system/bin/linker64`.
+
+
+## Part 12: first Android NDK dependency build (Pixman)
+
+Build Pixman 0.46.4 as a static Android ARM64 library:
+
+```sh
+bash engine/qemu/build-pixman-android.sh
+```
+
+Requirements: Linux x86_64 build host, Android NDK r27.2, Python 3, Meson 1.9.1, Ninja 1.13.0, curl, tar, and sha256sum. The script downloads the official Cairo release archive, verifies its pinned SHA-256, cross-compiles for Android API 26 / arm64-v8a, and installs into the ignored `engine/qemu/out/android-arm64` directory.
+
+CI runs this dependency build and fails if the static archive or public header is missing. This is the first real third-party library build for the Android target. GLib (including its Android-compatible dependencies) and the QEMU Android host-port patches are still outstanding; this milestone alone does not produce a runnable QEMU binary or enable VM boot.

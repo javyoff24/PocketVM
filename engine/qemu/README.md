@@ -138,3 +138,15 @@ bash engine/qemu/verify-android-patches.sh
 ```
 
 CI confirms the pinned source anchors and transformation are valid. This is a source-transformation check only: it does not yet compile QEMU, modify a checked-in upstream patch file, change runtime behavior, or prove that QEMU runs on Android. Subsequent work must implement and compile the actual Bionic compatibility changes; do not treat `CONFIG_ANDROID` detection alone as Android port completion.
+
+## Part 21: QEMU Android ARM64 configure stage
+
+Run the configure stage with:
+
+```sh
+bash engine/qemu/configure-android.sh
+```
+
+The script downloads the official QEMU 11.1.4 release archive and verifies its pinned SHA-256, checks the exact upstream `meson.build` Git blob, applies the Part 20 Android/Bionic compiler probe in the extracted source tree, and configures only the `aarch64-softmmu` target with the Android NDK r27.2 ARM64 compiler. It restricts pkg-config discovery to the Android dependency prefix and requires Android GLib, Pixman, and libslirp packages before configuration.
+
+The script deliberately stops after Meson generates `config-host.h`; CI verifies that the generated header includes `CONFIG_ANDROID`. This is a real QEMU configure-stage check, not a QEMU compile, APK integration, executable launch, or guest boot. Those remain separate milestones.

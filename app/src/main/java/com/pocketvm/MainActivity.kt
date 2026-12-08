@@ -78,8 +78,9 @@ private fun PocketVmApp() {
         pendingIsoVmId = null
         if (uri != null && vmId != null) {
             runCatching {
+                val name = queryDisplayName(uri) ?: "Selected file"
+                check(name.endsWith(".iso", ignoreCase = true)) { "Please select an .iso file." }
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                val name = queryDisplayName(uri) ?: "Selected ISO"
                 repository.attachIso(vmId, uri.toString(), name).getOrThrow()
                 val index = machines.indexOfFirst { it.id == vmId }
                 if (index >= 0) machines[index] = repository.list().first { it.id == vmId }
@@ -116,6 +117,13 @@ private fun PocketVmApp() {
             text = { Text("This removes the VM configuration and its PocketVM-managed disk file.") },
             confirmButton = {
                 TextButton(onClick = {
+                    vm.isoUri?.let { savedUri ->
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(
+                                Uri.parse(savedUri), Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }
+                    }
                     diskRepository.deleteDisk(vm.id)
                     repository.delete(vm.id)
                     machines.removeAll { it.id == vm.id }

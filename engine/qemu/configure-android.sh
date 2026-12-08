@@ -98,11 +98,14 @@ path = Path(sys.argv[1])
 source = path.read_text()
 compiler_anchor = "cc = meson.get_compiler('c')\n"
 config_anchor = "config_host_data.set('CONFIG_LINUX', host_os == 'linux')\n"
+vhost_anchor = """have_vhost_user = get_option('vhost_user') \\\n  .disable_auto_if(host_os != 'linux') \\\n  .require(host_os != 'windows',"""
 
 if source.count(compiler_anchor) != 1:
     raise SystemExit("Expected exactly one QEMU C compiler anchor")
 if source.count(config_anchor) != 1:
     raise SystemExit("Expected exactly one QEMU CONFIG_LINUX anchor")
+if source.count(vhost_anchor) != 1:
+    raise SystemExit("Expected exactly one QEMU vhost-user feature block")
 if "android_host = cc.compiles(" in source:
     raise SystemExit("Android Bionic marker unexpectedly already exists")
 
@@ -120,6 +123,17 @@ source = source.replace(compiler_anchor, compiler_anchor + marker, 1)
 source = source.replace(
     config_anchor,
     config_anchor + "config_host_data.set('CONFIG_ANDROID', android_host)\n",
+    1,
+)
+# vhost-user's Linux-only helper library collides with Android NDK kernel
+# virtio headers and calls memfd_create, which is not part of Android's NDK
+# public API. PocketVM uses in-process TCG and does not need vhost-user.
+source = source.replace(
+    vhost_anchor,
+    vhost_anchor.replace(
+        ".disable_auto_if(host_os != 'linux')",
+        ".disable_auto_if(android_host or host_os != 'linux')",
+    ),
     1,
 )
 rt_anchor = "  if not have_shm_open\n    rt = cc.find_library('rt', required: true)\n  endif"

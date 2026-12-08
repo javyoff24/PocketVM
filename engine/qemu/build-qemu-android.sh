@@ -6,7 +6,7 @@ BUILD_DIR="${ROOT_DIR}/engine/qemu/work/android-qemu/build-qemu-android"
 PREFIX="${ROOT_DIR}/engine/qemu/out/android-arm64/qemu"
 JOBS="${JOBS:-2}"
 NINJA="${NINJA:-ninja}"
-READELF="${READELF:-llvm-readelf}"
+READELF="${READELF:-readelf}"
 
 for tool in "${NINJA}" "${READELF}"; do
   command -v "${tool}" >/dev/null 2>&1 || { echo "Missing required tool: ${tool}" >&2; exit 1; }

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,10 +33,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,6 +76,18 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PocketVmApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var showCreateInfo by remember { mutableStateOf(false) }
+
+    if (showCreateInfo) {
+        AlertDialog(
+            onDismissRequest = { showCreateInfo = false },
+            title = { Text("VM setup is coming") },
+            text = { Text("The VM creation flow will be enabled after the local QEMU engine and virtual storage are integrated.") },
+            confirmButton = {
+                TextButton(onClick = { showCreateInfo = false }) { Text("Got it") }
+            }
+        )
+    }
 
     Scaffold(
         containerColor = Canvas,
@@ -100,7 +115,7 @@ private fun PocketVmApp() {
         }
     ) { padding ->
         when (selectedTab) {
-            0 -> Dashboard(Modifier.padding(padding))
+            0 -> Dashboard(Modifier.padding(padding), onCreateVm = { showCreateInfo = true })
             1 -> PlaceholderScreen("Storage", "Virtual disks and ISO images will appear here.", Modifier.padding(padding))
             else -> PlaceholderScreen("Settings", "App preferences and engine configuration.", Modifier.padding(padding))
         }
@@ -108,7 +123,7 @@ private fun PocketVmApp() {
 }
 
 @Composable
-private fun Dashboard(modifier: Modifier = Modifier) {
+private fun Dashboard(modifier: Modifier = Modifier, onCreateVm: () -> Unit) {
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -135,7 +150,7 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                     Text("Create your first
 virtual machine", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                     Text("Set up a guest operating system and run it locally on your device.", color = Color.White.copy(alpha = 0.72f), fontSize = 13.sp)
-                    Button(onClick = { }, shape = RoundedCornerShape(12.dp)) {
+                    Button(onClick = onCreateVm, shape = RoundedCornerShape(12.dp)) {
                         Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text("  Create VM")
                     }

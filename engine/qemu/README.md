@@ -8,7 +8,7 @@ PocketVM currently has the VM configuration, virtual disk, ISO import, QEMU comm
 
 The NDK smoke test proves that Clang can emit an Android ARM64 PIE; it does not mean upstream QEMU is currently a drop-in Android NDK target. QEMU's host-platform configuration and dependencies need an Android/Bionic port. In particular, the upstream Meson host-OS allowlist must recognize the Android target (or a maintained Android-specific patch must provide the required platform adaptations), and GLib/Pixman plus any optional libraries must be built for the same ABI/API.
 
-Do not point the existing Termux build output at the APK staging script. Termux packages use Termux runtime paths and libraries. The next native-engine milestone is a pinned Android/Bionic patch set and reproducible NDK builds for GLib, Pixman, and QEMU, followed by device execution tests.
+Do not point the existing Termux build output at the APK staging script. Termux packages use Termux runtime paths and libraries. The next native-engine milestone is a pinned Android/Bionic patch set and reproducible NDK builds for GLib, Pixman, libslirp, and QEMU, followed by device execution tests.
 
 ## Build on an ARM64 Android device
 
@@ -96,6 +96,18 @@ The script checks out immutable upstream commit `6ae58beca071f13ccfed31d03b3f479
 
 CI builds PCRE2 before libffi so its result is reported independently. The PCRE2 Android ARM64 build has passed CI.
 
+## Part 18: libslirp Android ARM64 build
+
+Build libslirp 4.9.7 as a static Android ARM64 library after GLib:
+
+```sh
+bash engine/qemu/build-libslirp-android.sh
+```
+
+The recipe verifies the upstream release archive against the pinned SHA-256, cross-compiles for arm64-v8a / Android API 26 using NDK r27.2 and Meson, and installs `libslirp.a` plus `slirp.pc` into `engine/qemu/out/android-arm64`. It restricts pkg-config to the Android prefix and refuses to proceed unless the Android GLib dependency is available. CI runs the build after GLib and checks the script syntax.
+
+libslirp provides QEMU user-mode networking (`-netdev user` / SLIRP); it does not itself enable a network connection until QEMU is built and configured to use it. This dependency build does not produce a QEMU executable or enable guest boot.
+
 ## Next dependency milestone
 
-Pixman, PCRE2, and libffi have passed Android ARM64 CI builds. GNU libiconv is now built before GLib to satisfy GLib's API-26 iconv dependency. GLib must still pass CI before it is considered built. The QEMU Android/Bionic host-port patch set and remaining dependencies are still outstanding. No bootable QEMU binary is produced by these dependency recipes.
+Pixman, PCRE2, libffi, libiconv, and GLib have passed Android ARM64 CI builds. Part 18 adds the pinned libslirp build; it is not considered complete until the CI build passes. The QEMU Android/Bionic host-port patch set and remaining dependencies are still outstanding. No bootable QEMU binary is produced by these dependency recipes.

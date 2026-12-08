@@ -43,10 +43,12 @@ jobs:
       - name: Install pinned native build tools
         run: python3 -m pip install --user meson==1.9.1 ninja==1.13.0
 
+      - name: Add Python user scripts to PATH
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
       - name: Build Pixman for Android ARM64
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
-          PATH: ${{ env.PATH }}:/home/runner/.local/bin
           JOBS: '2'
         run: bash engine/qemu/build-pixman-android.sh
 

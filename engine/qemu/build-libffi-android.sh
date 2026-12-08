@@ -24,7 +24,7 @@ if [[ ! -x "${CC}" ]]; then
   echo "Android NDK r27.2 for Linux x86_64 is required; set ANDROID_NDK_HOME." >&2
   exit 1
 fi
-for tool in git make autoconf automake libtoolize; do
+for tool in git make autoconf automake libtoolize sed grep; do
   command -v "${tool}" >/dev/null 2>&1 || { echo "Missing build tool: ${tool}" >&2; exit 1; }
 done
 
@@ -41,6 +41,13 @@ ACTUAL_COMMIT="$(git -C "${SOURCE_DIR}" rev-parse HEAD)"
 }
 
 cd "${SOURCE_DIR}"
+# LT_SYS_SYMBOL_USCORE is a legacy libtool macro no longer shipped by
+# current libtool releases. Android arm64 uses ELF symbols without a leading
+# underscore, so the old platform probe is unnecessary and can be replaced
+# with the correct Android value before regenerating configure.
+if grep -q '^LT_SYS_SYMBOL_USCORE$' configure.ac; then
+  sed -i 's/^LT_SYS_SYMBOL_USCORE$/sys_symbol_underscore=no/' configure.ac
+fi
 ./autogen.sh
 
 rm -rf "${BUILD_DIR}"

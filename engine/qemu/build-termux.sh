@@ -29,7 +29,7 @@ command -v pkg >/dev/null 2>&1 || {
 echo "Installing QEMU build dependencies..."
 pkg update
 pkg install -y clang make ninja meson pkg-config python wget tar xz-utils \
-  glib pixman libslirp libfdt zlib zstd libbz2
+  glib pixman libslirp dtc zlib zstd libbz2
 
 mkdir -p "${WORK_DIR}" "${OUT_DIR}"
 cd "${WORK_DIR}"

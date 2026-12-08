@@ -52,3 +52,12 @@ QEMU is licensed under GPL-2.0. If PocketVM distributes a QEMU binary, it must a
 Run `bash engine/qemu/verify-ndk.sh` on a Linux x86_64 build host with Android NDK r27.2 installed (or set `ANDROID_NDK_HOME`). The script compiles a tiny API-26 AArch64 PIE and verifies its ELF machine, executable type, and Android linker path. CI runs this smoke test.
 
 Passing this check confirms only that the NDK toolchain can emit an Android ARM64 executable. It does **not** compile QEMU, build GLib/Pixman/libslirp, or prove that QEMU runs on a device. QEMU's third-party dependency build and a device-side smoke test remain required before enabling VM boot.
+
+
+## Android NDK port status (important)
+
+The NDK smoke test proves that Clang can emit an Android ARM64 PIE; it does not mean upstream QEMU is currently a drop-in Android NDK target. QEMU's host-platform configuration and dependencies need an Android/Bionic port. In particular, the upstream Meson host-OS allowlist must recognize the Android target (or a maintained Android-specific patch must provide the required platform adaptations), and GLib/Pixman plus any optional libraries must be built for the same ABI/API.
+
+Do not point the existing Termux build output at the APK staging script. Termux packages use Termux runtime paths and libraries. The next native-engine milestone is a pinned Android/Bionic patch set and reproducible NDK builds for GLib, Pixman, and QEMU, followed by device execution tests.
+
+The APK staging gate now accepts only the Android public system dependencies `libc.so`, `libm.so`, `libdl.so`, `liblog.so`, `libandroid.so`, `libz.so`, and `libjnigraphics.so`. Any other `DT_NEEDED` library is rejected until its own ABI, API-level, licensing, and packaging requirements are reviewed. The executable must be an AArch64 ELF64 PIE using `/system/bin/linker64`.

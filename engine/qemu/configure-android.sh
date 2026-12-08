@@ -234,6 +234,44 @@ source = source.replace(
 path.write_text(source)
 PY
 
+# Bionic defines st_atime_nsec/st_mtime_nsec/st_ctime_nsec as macros for
+# struct stat members. Those names collide with QEMU's own V9fsStatDotl
+# protocol fields. Rename only the QEMU protocol fields and their references.
+python3 - "${SOURCE_DIR}" <<'PY'
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+files = {
+    "fsdev/9p-marshal.h": {
+        "st_atime_nsec": ("atime_nsec", 1),
+        "st_mtime_nsec": ("mtime_nsec", 1),
+        "st_ctime_nsec": ("ctime_nsec", 1),
+    },
+    "fsdev/9p-iov-marshal.c": {
+        "st_atime_nsec": ("atime_nsec", 1),
+        "st_mtime_nsec": ("mtime_nsec", 1),
+        "st_ctime_nsec": ("ctime_nsec", 1),
+    },
+    "hw/9pfs/9p.c": {
+        "st_atime_nsec": ("atime_nsec", 2),
+        "st_mtime_nsec": ("mtime_nsec", 2),
+        "st_ctime_nsec": ("ctime_nsec", 2),
+    },
+}
+for relative, replacements in files.items():
+    path = root / relative
+    source = path.read_text()
+    for old, (new, expected) in replacements.items():
+        actual = source.count(old)
+        if actual != expected:
+            raise SystemExit(
+                f"Expected {expected} occurrences of {old} in {relative}, found {actual}"
+            )
+        source = source.replace(old, new)
+    path.write_text(source)
+PY
+
 export PKG_CONFIG_PATH="${PC_DIR}"
 
 export PKG_CONFIG_LIBDIR="${PC_DIR}"

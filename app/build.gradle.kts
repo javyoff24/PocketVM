@@ -32,6 +32,10 @@ android {
     }
 
     packaging {
+        jniLibs {
+            // QEMU is launched with ProcessBuilder, so its executable must be extracted.
+            useLegacyPackaging = true
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }

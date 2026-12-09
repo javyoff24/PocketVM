@@ -4,10 +4,10 @@ set -euo pipefail
 # Stage a prebuilt Android/Bionic AArch64 QEMU executable for APK packaging.
 # This script intentionally refuses Termux-linked or otherwise unknown builds.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SOURCE="${1:-${ROOT_DIR}/engine/qemu/out/prefix/bin/qemu-system-aarch64}"
+SOURCE="${1:-${ROOT_DIR}/engine/qemu/out/android-arm64/qemu/bin/qemu-system-aarch64}"
 DEST_DIR="${ROOT_DIR}/app/src/main/jniLibs/arm64-v8a"
 DEST="${DEST_DIR}/libqemu-system-aarch64.so"
-READELF="${READELF:-llvm-readelf}"
+READELF="${READELF:-readelf}"
 
 if [[ ! -f "${SOURCE}" ]]; then
   echo "QEMU executable not found: ${SOURCE}" >&2

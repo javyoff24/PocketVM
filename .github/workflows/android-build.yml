@@ -107,6 +107,9 @@ jobs:
           JOBS: '2'
         run: bash engine/qemu/build-qemu-android.sh
 
+      - name: Stage QEMU executable for APK packaging
+        run: bash engine/qemu/package-android.sh
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -114,6 +117,11 @@ jobs:
 
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
+
+      - name: Verify QEMU executable is inside the APK
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          unzip -Z1 "$APK" | grep -Fx 'lib/arm64-v8a/libqemu-system-aarch64.so'
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

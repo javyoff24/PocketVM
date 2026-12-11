@@ -187,8 +187,8 @@ private fun PocketVmApp() {
                         engineTestResult = null
                         val result = withContext(Dispatchers.IO) { QemuEngine.runVersion(context) }
                         engineTestResult = result.fold(
-                            onSuccess = { "SUCCESS — QEMU started successfully:\n\${it}" },
-                            onFailure = { "FAILED — \${it.message ?: "Unknown QEMU startup error."}" }
+                            onSuccess = { "SUCCESS — QEMU started successfully:\n${it}" },
+                            onFailure = { "FAILED — ${it.message ?: "Unknown QEMU startup error."}" }
                         )
                         engineTestRunning = false
                     }

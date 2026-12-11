@@ -3,13 +3,11 @@ package com.pocketvm.vm
 import android.content.Context
 import android.os.Build
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 /**
- * Inspects the app-private native-library directory for the bundled QEMU executable.
- *
- * The actual QEMU binary is deliberately not included in this foundation commit.
- * Termux build outputs must not be copied into the APK until their Android linker
- * dependencies have been packaged and verified.
+ * Locates and performs a bounded smoke test of the bundled Android QEMU executable.
+ * A successful --version test confirms process startup only; it does not boot a guest.
  */
 object QemuEngine {
     private const val AARCH64_BINARY = "libqemu-system-aarch64.so"
@@ -23,28 +21,66 @@ object QemuEngine {
 
     fun inspect(context: Context): Status {
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
-
         if (abi != "arm64-v8a") {
             return Status(
                 hostAbi = abi,
                 executablePath = null,
                 available = false,
-                message = "The first PocketVM engine build targets ARM64 Android devices."
+                message = "The bundled QEMU engine currently targets ARM64 Android devices."
             )
         }
 
         val executable = File(context.applicationInfo.nativeLibraryDir, AARCH64_BINARY)
         val ready = executable.isFile && executable.canExecute()
-
         return Status(
             hostAbi = abi,
             executablePath = executable.takeIf { ready }?.absolutePath,
             available = ready,
             message = if (ready) {
-                "QEMU AArch64 executable is bundled."
+                "QEMU executable is present. Run the startup test to verify Android can launch it."
             } else {
-                "QEMU binary is not packaged in this APK yet."
+                "QEMU executable is missing or does not have execute permission."
             }
         )
+    }
+
+    /**
+     * Runs QEMU --version with a strict timeout and captures stdout/stderr.
+     * Must be called from a background thread (for example Dispatchers.IO).
+     */
+    fun runVersion(context: Context, timeoutSeconds: Long = 10): Result<String> = runCatching {
+        require(timeoutSeconds in 1..30) { "QEMU test timeout must be between 1 and 30 seconds." }
+        val status = inspect(context)
+        check(status.available && status.executablePath != null) { status.message }
+
+        val executable = File(status.executablePath)
+        val outputFile = File.createTempFile("pocketvm-qemu-version-", ".log", context.cacheDir)
+        var process: Process? = null
+        try {
+            process = ProcessBuilder(executable.absolutePath, "--version")
+                .directory(context.filesDir)
+                .redirectErrorStream(true)
+                .redirectOutput(outputFile)
+                .start()
+
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                process.waitFor()
+                throw IllegalStateException("QEMU --version timed out after $timeoutSeconds seconds.")
+            }
+
+            val output = outputFile.readText().trim()
+            check(process.exitValue() == 0) {
+                buildString {
+                    append("QEMU exited with code " + process.exitValue() + ".")
+                    if (output.isNotBlank()) append("\n").append(output)
+                }
+            }
+            check(output.isNotBlank()) { "QEMU started but returned no version information." }
+            output
+        } finally {
+            if (process?.isAlive == true) process.destroyForcibly()
+            outputFile.delete()
+        }
     }
 }

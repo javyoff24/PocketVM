@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="300" viewBox="0 0 1000 300" role="img" aria-label="PocketVM logo">
+<rect width="1000" height="300" rx="40" fill="#0B1220"/>
+<g transform="translate(90 50) scale(2.0833)">
+<rect x="26" y="8" width="44" height="80" rx="12" fill="none" stroke="#2DD4BF" stroke-width="6"/>
+<line x1="43" y1="17" x2="53" y2="17" stroke="#2DD4BF" stroke-width="3" stroke-linecap="round"/>
+<polygon points="48,31 63,39.5 48,48 33,39.5" fill="#5EEAD4"/>
+<polygon points="33,39.5 48,48 48,66 33,57.5" fill="#2DD4BF"/>
+<polygon points="63,39.5 48,48 48,66 63,57.5" fill="#0F9D8C"/>
+</g>
+<text x="330" y="190" font-family="'Space Grotesk','Segoe UI',Helvetica,Arial,sans-serif" font-size="110" letter-spacing="-2" fill="#FFFFFF" font-weight="500">Pocket<tspan fill="#2DD4BF" font-weight="700">VM</tspan></text>
+</svg>

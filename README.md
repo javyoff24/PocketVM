@@ -1,68 +1,88 @@
-# PocketVM
+<p align="center">
+  <img src="assets/pocketvm-logo.svg" alt="PocketVM" width="620">
+</p>
 
-PocketVM is an open-source Android virtual machine manager. The long-term goal is to run guest operating systems locally on Android without requiring root access or a paid cloud service.
+<p align="center">
+  <strong>Virtual machines in your pocket.</strong><br>
+  Open source · No root · No cloud
+</p>
 
-> **Early development:** Local sparse RAW disks, ISO import, a QEMU argument builder, a process manager, and a foreground-service host are present. CI now compiles QEMU for Android ARM64 and stages the executable into the debug APK. Runtime launch on a physical Android device, guest display/input, and guest OS boot are not yet verified.
+<p align="center">
+  <a href="https://github.com/javyoff24/PocketVM/actions/workflows/android-build.yml"><img src="https://github.com/javyoff24/PocketVM/actions/workflows/android-build.yml/badge.svg?branch=main" alt="Android build"></a>
+  <img src="https://img.shields.io/badge/platform-Android-2DD4BF?labelColor=0B1220" alt="Android">
+  <img src="https://img.shields.io/badge/license-MIT-2DD4BF?labelColor=0B1220" alt="MIT">
+  <img src="https://img.shields.io/badge/engine-QEMU%2011.1.4-2DD4BF?labelColor=0B1220" alt="QEMU 11.1.4">
+</p>
+
+<p align="center">
+  <img src="assets/pocketvm-banner.svg" alt="PocketVM — Virtual machines in your pocket" width="100%">
+</p>
+
+PocketVM is an open-source Android virtual machine manager. Its goal is to run guest operating systems locally on Android without root access or a paid cloud service.
+
+> **Development status:** The Android ARM64 QEMU executable is compiled in CI, packaged into the APK, and its `--version` startup test has been manually confirmed on an ARM64 Android device. Interactive guest display, input, networking, and booting a complete guest OS are still under development.
 
 ## Project goals
-
-- Manage virtual machine configurations on-device
-- Run supported guest operating systems through a locally bundled QEMU engine
-- Support virtual disks and installation media
-- Provide a touch-friendly display, keyboard, and console
-- Keep VM files under user-controlled app storage
-- Work without root; acceleration depends on device and kernel capabilities
+- Manage virtual machine configurations on-device.
+- Run guest operating systems through a locally bundled QEMU engine.
+- Support virtual disks and installation media.
+- Provide a touch-friendly display, keyboard, and console.
+- Keep VM files under user-controlled app storage.
+- Work without root; acceleration depends on device and kernel capabilities.
 
 ## Technology
+- Kotlin and Jetpack Compose / Material 3
+- Android Storage Access Framework
+- QEMU 11.1.4, Android NDK ARM64, and QEMU TCG
+- Native dependencies built from pinned upstream sources in GitHub Actions
 
-- Kotlin
-- Jetpack Compose and Material 3
-- Android Storage Access Framework for ISO selection
-- QEMU 11.1.4 source build path for ARM64 Termux (experimental; APK integration pending)\n- Kotlin QEMU argument builder, process manager, and Android special-use foreground-service host (engine binary/display integration pending)
+## Current status
+| Component | Status |
+|---|---|
+| Android app foundation and branded UI | Implemented |
+| VM configuration create/list/delete | Implemented |
+| Local sparse RAW virtual disks | Implemented |
+| ISO selection and app-private import | Implemented |
+| QEMU ARM64 source build | CI verified |
+| QEMU executable in debug APK | CI verified |
+| QEMU process startup on ARM64 Android | Manually verified on device (`--version`) |
+| Loopback VNC server configuration | Implemented; interactive screen client pending |
+| Display inside PocketVM | In progress |
+| Keyboard and touch input | Planned |
+| Guest networking | Native dependency built; guest networking pending |
+| Complete guest OS boot | Not yet verified |
+| QCOW2 | Pending `qemu-img` integration |
 
-## Requirements
-
+## Build and test
+Requirements:
 - Android Studio
 - JDK 17
 - Android SDK Platform 36
+- Android NDK 27.2.12479018
 - Gradle 8.13 or compatible wrapper
 
-Open the project in Android Studio and allow Gradle sync to complete. Run the `:app` configuration on an Android device or emulator. A GitHub Actions workflow is included to assemble a debug APK on pushes and pull requests.
+Open the project in Android Studio and allow Gradle sync to complete. The GitHub Actions workflow builds QEMU for Android ARM64, packages the executable, assembles a debug APK, verifies the expected native library entry, and uploads the APK as `pocketvm-debug-apk`.
 
-## Current status
-
-| Component | Status |
-|---|---|
-| Android app foundation | Initial Compose app and dashboard |
-| Dashboard UI | VM list and creation flow |
-| VM configuration | Create, persist, list, and delete JSON configurations |
-| Virtual disks | Create sparse RAW disk image in app-private storage |
-| ISO management | Select, copy into app-private VM storage, change, and detach an ISO document |
-| QCOW2 | Pending QEMU `qemu-img` integration; not falsely labeled as supported |
-| VM lifecycle | Foreground service and process manager exist; physical-device execution is not yet verified |
-| QEMU engine | Android ARM64 executable compiles in CI and is staged into `lib/arm64-v8a`; physical-device launch and runtime dependencies remain unverified |
-| Guest display and input | Planned; QEMU currently has no integrated interactive display |
-| Networking | libslirp is built; guest network configuration and runtime testing are pending |
+[Latest Android build](https://github.com/javyoff24/PocketVM/actions/workflows/android-build.yml)
 
 ## Storage behavior
+Each VM can have one PocketVM-managed `disk.raw` file sized to its configured capacity. The file is sparse where supported by the underlying filesystem; actual physical storage use varies by device and filesystem.
 
-Each VM can have one PocketVM-managed `disk.raw` file sized to the configured capacity. The file is sparse where supported by the underlying filesystem; actual physical storage consumption can vary by device and filesystem. Deleting a VM removes its managed disk file.
+ISO files are selected through Android Storage Access Framework. PocketVM persists read permission and copies the selected ISO into the VM app-private directory as `install.iso`. The original document is not modified. Import checks available storage and keeps a 64 MB reserve.
 
-ISO files are selected using Android's Storage Access Framework. PocketVM persists read permission and copies the selected ISO into the VM's app-private directory as `install.iso`, so a future QEMU process can open a normal filesystem path. The original document is not modified. Import checks available storage and keeps a 64 MB reserve; detaching an ISO removes the imported copy and releases the persisted read permission.
+QCOW2 is not generated yet. A valid QCOW2 image requires QEMU `qemu-img`; a RAW file must not be renamed and presented as QCOW2.
 
-QCOW2 is not generated yet. A valid QCOW2 image requires QEMU's `qemu-img`; a RAW file must not be renamed and presented as QCOW2.
+## Runtime and performance notes
+Rootless operation does not guarantee hardware acceleration. QEMU TCG software emulation is the initial portability target and can be slow, especially when emulating a different CPU architecture. KVM acceleration is only possible on devices whose kernel exposes a usable `/dev/kvm`. Windows and Android guest support depends on the selected machine model, firmware, image, and device resources.
 
-## Important limitations
+## Licensing
+PocketVM application code is distributed under the MIT License; see [LICENSE](LICENSE).
 
-Rootless operation does not guarantee hardware acceleration. QEMU TCG software emulation is the initial portability target and can be slow, especially when emulating a different CPU architecture. Windows and Android guest support will depend on the selected machine model, firmware, image, and device resources.
+QEMU is GPL-2.0-licensed software. The PocketVM MIT license does not replace QEMU license or corresponding-source obligations when distributing an APK containing QEMU. Include the applicable QEMU license notices and corresponding modified source with distributed builds.
 
-## License
+## Contributing
+Issues and pull requests are welcome. Please include device model, Android version, guest architecture, and relevant log output when reporting runtime issues.
 
-PocketVM is distributed under the MIT License. See [LICENSE](LICENSE).
+---
 
-
-## QEMU APK packaging
-
-The Android ARM64 QEMU executable is built from the pinned QEMU source and copied by `engine/qemu/package-android.sh` to `app/src/main/jniLibs/arm64-v8a/libqemu-system-aarch64.so`. Android Gradle packaging extracts this file into the app's native-library directory; PocketVM then locates it for a future process launch. CI verifies that the APK contains the expected archive entry. This archive check does not prove that Android's linker can load every dependency or that QEMU runs correctly on a phone. Those checks, guest display/input, and booting an OS remain future device-test work.
-
-QEMU is GPL-2.0-licensed software; the PocketVM MIT license does not replace QEMU's license or corresponding-source obligations when distributing an APK containing QEMU. Review and include the applicable QEMU license notices and corresponding modified source when distributing builds.
+<p align="center">Built for local computing. <strong>Powered by QEMU.</strong></p>

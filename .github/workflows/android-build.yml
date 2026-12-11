@@ -1,4 +1,4 @@
-name: Android build
+name: ClipMaster Android Build
 
 on:
   push:
@@ -14,118 +14,29 @@ jobs:
   assemble:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
-
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
-
-      - name: Install libffi autotools dependencies
-        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool
-
-      - name: Validate QEMU build and packaging scripts
-        run: |
-          bash -n engine/qemu/package-android.sh
-          bash -n engine/qemu/verify-ndk.sh
-          bash -n engine/qemu/build-termux.sh
-          bash -n engine/qemu/build-pixman-android.sh
-          bash -n engine/qemu/build-glib-android.sh
-          bash -n engine/qemu/build-libiconv-android.sh
-          bash -n engine/qemu/build-libffi-android.sh
-          bash -n engine/qemu/build-pcre2-android.sh
-          bash -n engine/qemu/build-libslirp-android.sh
-          bash -n engine/qemu/audit-android-port.sh
-          bash -n engine/qemu/verify-android-patches.sh
-          bash -n engine/qemu/configure-android.sh
-          bash -n engine/qemu/build-qemu-android.sh
-
-      - name: Audit pinned upstream QEMU Android host assumptions
-        run: bash engine/qemu/audit-android-port.sh
-
-      - name: Verify QEMU Android Bionic patch applicability
-        run: bash engine/qemu/verify-android-patches.sh
-
-      - name: Verify Android NDK ARM64 toolchain
-        run: bash engine/qemu/verify-ndk.sh
-
-      - name: Install pinned native build tools
-        run: python3 -m pip install --user meson==1.9.1 ninja==1.13.0
-
-      - name: Add Python user scripts to PATH
-        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Build Pixman for Android ARM64
-        env:
-          JOBS: '2'
-        run: bash engine/qemu/build-pixman-android.sh
-
-      # Keep PCRE2 before libffi so its independent Android build is still
-      # exercised even if the libffi Autotools bootstrap fails.
-      - name: Build PCRE2 for Android ARM64
-        env:
-          JOBS: '2'
-        run: bash engine/qemu/build-pcre2-android.sh
-
-      - name: Build libffi for Android ARM64
-        env:
-          JOBS: '2'
-        run: bash engine/qemu/build-libffi-android.sh
-
-      - name: Build GNU libiconv for Android ARM64
-        env:
-          JOBS: '2'
-        run: bash engine/qemu/build-libiconv-android.sh
-
-      - name: Build GLib for Android ARM64
-        env:
-          JOBS: '2'
-        run: bash engine/qemu/build-glib-android.sh
-
-      - name: Build libslirp for Android ARM64
-        env:
-          JOBS: '2'
-        run: bash engine/qemu/build-libslirp-android.sh
-
-      - name: Configure QEMU for Android ARM64
-        env:
-          JOBS: '2'
-        run: bash engine/qemu/configure-android.sh
-
-      - name: Compile QEMU for Android ARM64
-        env:
-          JOBS: '2'
-        run: bash engine/qemu/build-qemu-android.sh
-
-      - name: Stage QEMU executable for APK packaging
-        run: bash engine/qemu/package-android.sh
-
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
-
-      - name: Verify QEMU executable is inside the APK
-        run: |
-          APK=app/build/outputs/apk/debug/app-debug.apk
-          unzip -Z1 "$APK" | grep -Fx 'lib/arm64-v8a/libqemu-system-aarch64.so'
-
-      - name: Upload debug APK
+      - name: Verify APK
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload ClipMaster APK
         uses: actions/upload-artifact@v4
         with:
-          name: pocketvm-debug-apk
+          name: clipmaster-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

@@ -9,6 +9,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -31,6 +36,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +49,7 @@ import com.pocketvm.vm.VirtualMachine
 import com.pocketvm.vm.VirtualMachineRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val Ink = Color(0xFF0B1220)
@@ -59,7 +66,50 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = lightColorScheme(
                 primary = Accent, onPrimary = Color.White, background = Canvas,
                 surface = Color.White, onSurface = Ink, onSurfaceVariant = Muted
-            )) { PocketVmApp() }
+            )) { PocketVmRoot() }
+        }
+    }
+}
+
+@Composable
+private fun PocketVmRoot() {
+    var showSplash by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(1900)
+        showSplash = false
+    }
+    if (showSplash) PocketVmSplashScreen() else PocketVmApp()
+}
+
+@Composable
+private fun PocketVmSplashScreen() {
+    val transition = rememberInfiniteTransition(label = "pocketvm-splash")
+    val scale by transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "logo-pulse"
+    )
+    Box(Modifier.fillMaxSize().background(Ink), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(
+                painter = painterResource(R.drawable.ic_pocketvm_mark),
+                contentDescription = "PocketVM",
+                modifier = Modifier.size(116.dp).graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+            )
+            Spacer(Modifier.height(22.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Pocket", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Medium)
+                Text("VM", color = Teal, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text("Virtual machines in your pocket.", color = Color(0xFFB7C8C7), fontSize = 13.sp)
         }
     }
 }

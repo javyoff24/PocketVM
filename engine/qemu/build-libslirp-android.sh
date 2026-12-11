@@ -37,11 +37,35 @@ mkdir -p "${WORK_DIR}" "${PREFIX}"
 ARCHIVE="${WORK_DIR}/libslirp-v${VERSION}.tar.gz"
 SOURCE_DIR="${WORK_DIR}/libslirp-v${VERSION}"
 BUILD_DIR="${WORK_DIR}/build-libslirp-arm64"
-URL="https://gitlab.freedesktop.org/slirp/libslirp/-/archive/v${VERSION}/libslirp-v${VERSION}.tar.gz"
+# The freedesktop.org host can intermittently return HTTP 500.
+# Try the QEMU-maintained GitLab mirror as a fallback, but accept an archive
+# only when it matches the pinned upstream SHA-256.
+URLS=(
+  "https://gitlab.freedesktop.org/slirp/libslirp/-/archive/v${VERSION}/libslirp-v${VERSION}.tar.gz"
+  "https://gitlab.com/qemu-project/libslirp/-/archive/v${VERSION}/libslirp-v${VERSION}.tar.gz"
+)
 
 if [[ ! -s "${ARCHIVE}" ]]; then
-  curl --fail --location --retry 3 "${URL}" -o "${ARCHIVE}.tmp"
-  mv "${ARCHIVE}.tmp" "${ARCHIVE}"
+  downloaded=false
+  for url in "${URLS[@]}"; do
+    echo "Downloading libslirp ${VERSION} from ${url}"
+    rm -f "${ARCHIVE}.tmp"
+    if curl --fail --location --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "${url}" -o "${ARCHIVE}.tmp"; then
+      if echo "${SHA256}  ${ARCHIVE}.tmp" | sha256sum --check --status; then
+        mv "${ARCHIVE}.tmp" "${ARCHIVE}"
+        downloaded=true
+        break
+      fi
+      echo "Checksum mismatch from ${url}; rejecting this archive." >&2
+    else
+      echo "Download failed from ${url}; trying the next mirror." >&2
+    fi
+    rm -f "${ARCHIVE}.tmp"
+  done
+  if [[ "${downloaded}" != true ]]; then
+    echo "Could not download a verified libslirp ${VERSION} archive from any mirror." >&2
+    exit 1
+  fi
 fi
 echo "${SHA256}  ${ARCHIVE}" | sha256sum --check -
 

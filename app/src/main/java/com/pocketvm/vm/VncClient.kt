@@ -30,7 +30,7 @@ class VncClient(
                 socket = connection
                 connection.tcpNoDelay = true
                 connection.connect(InetSocketAddress("127.0.0.1", port), 5000)
-                connection.soTimeout = 15000
+                connection.soTimeout = 0
                 val input = BufferedInputStream(connection.getInputStream())
                 val out = BufferedOutputStream(connection.getOutputStream())
                 output = out

@@ -450,17 +450,32 @@ private fun VmCard(vm: VirtualMachine, isRunning: Boolean, onStart: () -> Unit, 
                 Text("${vm.cpuCores} CPU", color = Muted, fontSize = 12.sp)
                 Text("${vm.diskGb} GB disk", color = Muted, fontSize = 12.sp)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Local VM · status in notification", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                if (isRunning) {
-                    Button(onClick = onDisplay, shape = RoundedCornerShape(10.dp)) {
-                        Icon(Icons.Outlined.Computer, null, modifier = Modifier.size(18.dp)); Text(" Display")
-                    }
-                } else {
-                    OutlinedButton(onClick = onStart) {
-                        Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(18.dp)); Text(" Start")
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (isRunning) "VM running" else "VM stopped",
+                    color = if (isRunning) Color(0xFF16803C) else Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedButton(onClick = onStart, shape = RoundedCornerShape(10.dp)) {
+                    Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(18.dp))
+                    Text(" Start")
                 }
+                Button(
+                    onClick = onDisplay,
+                    enabled = isRunning,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Icon(Icons.Outlined.Computer, null, modifier = Modifier.size(18.dp))
+                    Text(" Display")
+                }
+            }
+            if (!isRunning) {
+                Text(
+                    "Display VM ishga tushgandan keyin faollashadi.",
+                    color = Muted,
+                    fontSize = 11.sp
+                )
             }
         }
     }

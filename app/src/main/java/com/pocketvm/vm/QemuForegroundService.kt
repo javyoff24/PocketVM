@@ -16,9 +16,6 @@ import kotlin.concurrent.thread
 
 /**
  * User-started foreground host for a local VM process.
- *
- * The service is infrastructure only until a verified Android QEMU binary is
- * packaged. It deliberately rejects unsupported guests and missing assets.
  */
 class QemuForegroundService : Service() {
     private val repository by lazy { VirtualMachineRepository(this) }
@@ -98,10 +95,10 @@ class QemuForegroundService : Service() {
             stopSelf(startId)
             return
         }
-        updateNotification("${vm.name} is running · tap Stop to end")
+        val started = result.getOrThrow()
+        updateNotification("${vm.name} running · local VNC port ${started.vncPort}")
         thread(name = "pocketvm-${vm.id}") {
             val exitCode = runCatching {
-                // Polling keeps the service aware if QEMU exits on its own.
                 while (processManager.isRunning(vm.id)) Thread.sleep(1000)
                 0
             }.getOrDefault(-1)

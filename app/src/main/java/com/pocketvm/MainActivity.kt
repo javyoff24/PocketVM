@@ -139,6 +139,9 @@ private fun PocketVmApp() {
     var engineTestResult by remember { mutableStateOf<String?>(null) }
     var activeVmId by remember { mutableStateOf<String?>(null) }
     var activeVncPort by remember { mutableIntStateOf(-1) }
+    var updateInfo by remember { mutableStateOf<AppUpdate?>(null) }
+    var updateStatus by remember { mutableStateOf("Checking for updates…") }
+    var checkingUpdates by remember { mutableStateOf(false) }
     val engineStatus = remember(context) { QemuEngine.inspect(context) }
 
     val isoRepository = remember(context) { com.pocketvm.vm.IsoRepository(context) }
@@ -176,6 +179,16 @@ private fun PocketVmApp() {
     LaunchedEffect(repository) {
         machines.clear()
         machines.addAll(repository.list())
+    }
+    LaunchedEffect(Unit) {
+        checkingUpdates = true
+        runCatching { withContext(Dispatchers.IO) { UpdateChecker.check(context) } }
+            .onSuccess { found ->
+                updateInfo = found
+                updateStatus = if (found == null) "No new version available." else "Version ${found.versionName} is available."
+            }
+            .onFailure { error -> updateStatus = error.message ?: "Could not check for updates." }
+        checkingUpdates = false
     }
     LaunchedEffect(context) {
         val prefs = context.getSharedPreferences(QemuForegroundService.PREFS_NAME, android.content.Context.MODE_PRIVATE)
@@ -316,6 +329,28 @@ private fun PocketVmApp() {
                 engineMessage = engineStatus.message,
                 hostAbi = engineStatus.hostAbi,
                 engineAvailable = engineStatus.available,
+                updateInfo = updateInfo,
+                updateStatus = updateStatus,
+                checkingUpdates = checkingUpdates,
+                onCheckUpdates = {
+                    scope.launch {
+                        checkingUpdates = true
+                        runCatching { withContext(Dispatchers.IO) { UpdateChecker.check(context) } }
+                            .onSuccess { found ->
+                                updateInfo = found
+                                updateStatus = if (found == null) "No new version available." else "Version ${found.versionName} is available."
+                            }
+                            .onFailure { error -> updateStatus = error.message ?: "Could not check for updates." }
+                        checkingUpdates = false
+                    }
+                },
+                onDownloadUpdate = {
+                    updateInfo?.let { info ->
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)))
+                        }.onFailure { updateStatus = it.message ?: "Could not open the download link." }
+                    }
+                },
                 modifier = Modifier.padding(padding)
             )
         }
@@ -621,6 +656,11 @@ private fun SettingsScreen(
     engineMessage: String,
     hostAbi: String,
     engineAvailable: Boolean,
+    updateInfo: AppUpdate?,
+    updateStatus: String,
+    checkingUpdates: Boolean,
+    onCheckUpdates: () -> Unit,
+    onDownloadUpdate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -644,6 +684,25 @@ private fun SettingsScreen(
                         Text("PocketVM", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                         Text("Virtual machines in your pocket.", color = Color(0xFFC5D3D1), fontSize = 12.sp)
                         Text("Version 0.1.0 · Early access", color = Teal, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Border)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("APP UPDATES", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text("Automatic update check", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text(updateStatus, color = Muted, fontSize = 12.sp)
+                    if (updateInfo != null) {
+                        Text(updateInfo.releaseNotes.ifBlank { "A newer PocketVM version is ready." }, color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                        Button(onClick = onDownloadUpdate, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                            Text("Download ${updateInfo.versionName}")
+                        }
+                    } else {
+                        OutlinedButton(onClick = onCheckUpdates, enabled = !checkingUpdates, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                            Text(if (checkingUpdates) "Checking…" else "Check for updates")
+                        }
                     }
                 }
             }

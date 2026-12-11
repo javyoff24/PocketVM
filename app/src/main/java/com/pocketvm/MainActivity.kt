@@ -137,6 +137,8 @@ private fun PocketVmApp() {
     var storageRefresh by remember { mutableIntStateOf(0) }
     var engineTestRunning by remember { mutableStateOf(false) }
     var engineTestResult by remember { mutableStateOf<String?>(null) }
+    var activeVmId by remember { mutableStateOf<String?>(null) }
+    var activeVncPort by remember { mutableIntStateOf(-1) }
     val engineStatus = remember(context) { QemuEngine.inspect(context) }
 
     val isoRepository = remember(context) { com.pocketvm.vm.IsoRepository(context) }
@@ -174,6 +176,14 @@ private fun PocketVmApp() {
     LaunchedEffect(repository) {
         machines.clear()
         machines.addAll(repository.list())
+    }
+    LaunchedEffect(context) {
+        val prefs = context.getSharedPreferences(QemuForegroundService.PREFS_NAME, android.content.Context.MODE_PRIVATE)
+        while (true) {
+            activeVmId = prefs.getString(QemuForegroundService.KEY_VM_ID, null)
+            activeVncPort = prefs.getInt(QemuForegroundService.KEY_VNC_PORT, -1)
+            delay(1000)
+        }
     }
 
     if (showCreateDialog) {
@@ -257,10 +267,16 @@ private fun PocketVmApp() {
                     }
                 },
                 onCreateVm = { showCreateDialog = true },
+                onDisplay = { vm ->
+                    val port = activeVncPort
+                    if (activeVmId == vm.id && port in 5900..5999) {
+                        context.startActivity(Intent(context, VncViewerActivity::class.java).putExtra(VncViewerActivity.EXTRA_PORT, port))
+                    } else notice = "VM display is not available yet. Start the VM and wait until it is running."
+                },
                 { vm ->
                     runCatching {
                         QemuForegroundService.start(context, vm.id)
-                        notice = "VM start request sent. PocketVM will check the QEMU engine and virtual disk, then show its status in a notification."
+                        notice = "VM start request sent. Wait until the VM becomes available; its Display button will appear here."
                     }.onFailure { error ->
                         notice = error.message ?: "Could not request VM start."
                     }
@@ -322,6 +338,7 @@ private fun Dashboard(
     modifier: Modifier = Modifier,
     onRunEngineTest: () -> Unit,
     onCreateVm: () -> Unit,
+    onDisplay: (VirtualMachine) -> Unit,
     onStart: (VirtualMachine) -> Unit,
     onDelete: (VirtualMachine) -> Unit
 ) {
@@ -375,7 +392,7 @@ private fun Dashboard(
                 }
             }
         } else {
-            items(machines, key = { it.id }) { vm -> VmCard(vm, { onStart(vm) }, { onDelete(vm) }) }
+            items(machines, key = { it.id }) { vm -> VmCard(vm, activeVmId == vm.id && activeVncPort in 5900..5999, { onStart(vm) }, { onDisplay(vm) }, { onDelete(vm) }) }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
@@ -408,7 +425,7 @@ private fun Dashboard(
 }
 
 @Composable
-private fun VmCard(vm: VirtualMachine, onStart: () -> Unit, onDelete: () -> Unit) {
+private fun VmCard(vm: VirtualMachine, isRunning: Boolean, onStart: () -> Unit, onDisplay: () -> Unit, onDelete: () -> Unit) {
     var menuExpanded by remember { mutableStateOf(false) }
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -435,8 +452,14 @@ private fun VmCard(vm: VirtualMachine, onStart: () -> Unit, onDelete: () -> Unit
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Local VM · status in notification", color = Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = onStart) {
-                    Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(18.dp)); Text(" Start")
+                if (isRunning) {
+                    Button(onClick = onDisplay, shape = RoundedCornerShape(10.dp)) {
+                        Icon(Icons.Outlined.Computer, null, modifier = Modifier.size(18.dp)); Text(" Display")
+                    }
+                } else {
+                    OutlinedButton(onClick = onStart) {
+                        Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(18.dp)); Text(" Start")
+                    }
                 }
             }
         }

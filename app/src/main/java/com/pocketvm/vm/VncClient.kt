@@ -79,10 +79,10 @@ class VncClient(
                                             val pixels = IntArray(w * h)
                                             var p = 0
                                             for (i in pixels.indices) {
+                                                p++ // unused high byte
                                                 val r = bytes[p++].toInt() and 255
                                                 val g = bytes[p++].toInt() and 255
                                                 val b = bytes[p++].toInt() and 255
-                                                p++ // padding
                                                 pixels[i] = (0xff shl 24) or (r shl 16) or (g shl 8) or b
                                             }
                                             framebuffer?.setPixels(pixels, 0, w, x, y, w, h)

@@ -17,6 +17,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".VncViewerActivity"
+            android:exported="false"
+            android:screenOrientation="sensor" />
         <service
             android:name=".vm.QemuForegroundService"
             android:exported="false"

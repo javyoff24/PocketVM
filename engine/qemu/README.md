@@ -4,7 +4,7 @@ This directory contains the experimental QEMU build and Android integration work
 
 ## Current status
 
-PocketVM currently has the VM configuration, virtual disk, ISO import, QEMU command construction, process manager, and foreground-service foundations. A runnable Android QEMU executable is **not yet included** in the APK, and guest boot/display/input have not been verified on a physical device.
+PocketVM now builds and packages an Android ARM64 QEMU executable. The user has confirmed that QEMU's `--version` process starts successfully on a physical Android device. This verifies executable startup, not guest boot. The app now launches guest QEMU with a loopback-only VNC server; the in-app framebuffer client and guest input integration are still in progress.
 
 The NDK smoke test proves that Clang can emit an Android ARM64 PIE; it does not mean upstream QEMU is currently a drop-in Android NDK target. QEMU's host-platform configuration and dependencies need an Android/Bionic port. In particular, Bionic-specific APIs and Linux host features need explicit compatibility work, and GLib/Pixman plus optional libraries must be built for the same ABI/API.
 
@@ -188,3 +188,10 @@ bash engine/qemu/build-qemu-android.sh
 The script builds the `qemu-system-aarch64` Ninja target with the configured Android NDK cross toolchain, validates that the output is an ELF64 AArch64 executable, and installs it under the ignored `engine/qemu/out/android-arm64/qemu/bin` directory. CI runs this after the pinned dependency builds and QEMU configuration.
 
 A successful compile is not yet APK integration or proof of runtime compatibility. The binary must still pass the stricter Android ELF/dependency packaging gate, be exercised on a physical ARM64 Android device, and boot a test guest before PocketVM can claim guest-OS support.
+
+
+## Part 25: loopback VNC display backend
+
+The AArch64 guest command now starts QEMU with `-display none` and a VNC server bound only to `127.0.0.1`. The process manager allocates a free display from 0–99 (TCP ports 5900–5999) and records the selected local port for each running VM. This prevents exposing an unauthenticated VNC server to the local Wi-Fi/LAN.
+
+The foreground notification reports the selected local VNC port. This milestone prepares QEMU's display transport; it does **not** yet render the framebuffer in PocketVM. The next display milestone implements the RFB/VNC client and Android rendering surface, followed by touch and keyboard input. QEMU startup with a guest and VNC server must still be verified on a physical device.

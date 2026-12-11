@@ -38,6 +38,7 @@ class QemuForegroundService : Service() {
             ACTION_STOP -> {
                 val vmId = intent.getStringExtra(EXTRA_VM_ID)
                 if (vmId != null) processManager.stop(vmId)
+                getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
                 if (repository.list().none { processManager.isRunning(it.id) }) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
@@ -96,6 +97,10 @@ class QemuForegroundService : Service() {
             return
         }
         val started = result.getOrThrow()
+        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_VM_ID, vm.id)
+            .putInt(KEY_VNC_PORT, started.vncPort)
+            .apply()
         updateNotification("${vm.name} running · local VNC port ${started.vncPort}")
         thread(name = "pocketvm-${vm.id}") {
             val exitCode = runCatching {
@@ -103,6 +108,7 @@ class QemuForegroundService : Service() {
                 0
             }.getOrDefault(-1)
             if (repository.list().none { processManager.isRunning(it.id) }) {
+                getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             } else {
@@ -178,6 +184,9 @@ class QemuForegroundService : Service() {
         const val EXTRA_VM_ID = "com.pocketvm.extra.VM_ID"
         private const val CHANNEL_ID = "pocketvm_vm"
         private const val NOTIFICATION_ID = 7001
+        const val PREFS_NAME = "pocketvm_runtime"
+        const val KEY_VM_ID = "active_vm_id"
+        const val KEY_VNC_PORT = "active_vnc_port"
 
         fun start(context: Context, vmId: String) {
             val intent = Intent(context, QemuForegroundService::class.java).apply {

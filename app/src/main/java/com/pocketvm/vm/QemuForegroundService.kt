@@ -103,19 +103,31 @@ class QemuForegroundService : Service() {
             .apply()
         updateNotification("${vm.name} running · local VNC port ${started.vncPort}")
         thread(name = "pocketvm-${vm.id}") {
-            val exitCode = runCatching {
-                while (processManager.isRunning(vm.id)) Thread.sleep(1000)
-                0
-            }.getOrDefault(-1)
-            if (repository.list().none { processManager.isRunning(it.id) }) {
-                getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            } else {
-                updateNotification("${vm.name} stopped (exit monitor: $exitCode)")
+            runCatching {
+                while (processManager.isRunning(vm.id)) Thread.sleep(500)
+                val preferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                // A cleared active VM id means the user explicitly stopped this VM.
+                if (preferences.getString(KEY_VM_ID, null) == vm.id) {
+                    val details = readQemuLogTail(started.logFile)
+                    val message = if (details.isBlank()) {
+                        "${vm.name} stopped unexpectedly. QEMU produced no diagnostic output."
+                    } else {
+                        "${vm.name} stopped: $details"
+                    }
+                    preferences.edit().clear().apply()
+                    updateNotification(message)
+                    // Keep the failure notification visible after the service exits.
+                    stopForeground(STOP_FOREGROUND_DETACH)
+                    stopSelf()
+                }
             }
         }
     }
+
+    private fun readQemuLogTail(file: File): String = runCatching {
+        if (!file.isFile) return@runCatching "QEMU log file was not created."
+        file.readLines().takeLast(8).joinToString(" | ").take(450)
+    }.getOrDefault("Could not read the QEMU log.")
 
     private fun buildNotification(message: String): Notification {
         val openApp = PendingIntent.getActivity(

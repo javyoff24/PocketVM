@@ -518,7 +518,8 @@ private fun CreateVmDialog(memoryLimitMb: Int, onDismiss: () -> Unit, onCreate: 
             Column(Modifier.fillMaxWidth().height(460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 OutlinedTextField(value = name, onValueChange = { name = it; error = null }, label = { Text("VM name") }, singleLine = true)
                 ChoiceField("Guest operating system", guestOs, listOf("Linux", "Android", "Windows")) { guestOs = it }
-                ChoiceField("Architecture", architecture, listOf("aarch64", "x86_64")) { architecture = it }
+                ChoiceField("Architecture", architecture, listOf("aarch64")) { architecture = it }
+                Text("This build currently supports AArch64 guests only.", color = Muted, fontSize = 11.sp)
                 OutlinedTextField(value = ram, onValueChange = { ram = it.filter(Char::isDigit) }, label = { Text("RAM (MB)") }, singleLine = true)
                 OutlinedTextField(value = cpu, onValueChange = { cpu = it.filter(Char::isDigit) }, label = { Text("CPU cores") }, singleLine = true)
                 OutlinedTextField(value = disk, onValueChange = { disk = it.filter(Char::isDigit) }, label = { Text("Virtual disk (GB)") }, singleLine = true)

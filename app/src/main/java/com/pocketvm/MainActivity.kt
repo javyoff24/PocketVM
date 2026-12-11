@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Image as ImageIcon
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Search
@@ -79,7 +78,7 @@ class ClipStore(context: Context) : SQLiteOpenHelper(context, "clipmaster.db", n
         if (query.isNotBlank()) { where += "(title LIKE ? OR content LIKE ?)"; args += "%$query%"; args += "%$query%" }
         if (filter != "All") { where += "kind=?"; args += filter }
         val sql = "SELECT id,kind,title,content,mime,file_path,created,pinned FROM clips" +
-            if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ") +
+            (if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ")) +
             " ORDER BY pinned DESC, created DESC"
         readableDatabase.rawQuery(sql,args.toTypedArray()).use { c ->
             while(c.moveToNext()) rows += ClipEntry(c.getLong(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getLong(6),c.getInt(7)==1)
@@ -269,7 +268,7 @@ private fun ClipCard(entry: ClipEntry,onCopy:()->Unit,onPin:()->Unit,onDelete:()
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Surface(shape=RoundedCornerShape(9.dp),color=Color(0xFFEEF3FF)) {
-                    val icon=when(entry.kind) { "Image"->Icons.Outlined.ImageIcon; "Link"->Icons.Outlined.Link; "File"->Icons.Outlined.Description; else->Icons.Outlined.TextSnippet }
+                    val icon=when(entry.kind) { "Image"->Icons.Outlined.Image; "Link"->Icons.Outlined.Link; "File"->Icons.Outlined.Description; else->Icons.Outlined.TextSnippet }
                     Icon(icon,null,tint=Blue,modifier=Modifier.padding(8.dp).size(18.dp))
                 }
                 Spacer(Modifier.width(9.dp))

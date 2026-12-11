@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 192 192" role="img" aria-label="PocketVM icon">
+<rect width="192" height="192" rx="44" fill="#0B1220"/>
+<g transform="translate(24 24) scale(1.5)">
+<rect x="26" y="8" width="44" height="80" rx="12" fill="none" stroke="#2DD4BF" stroke-width="6"/><line x1="43" y1="17" x2="53" y2="17" stroke="#2DD4BF" stroke-width="3" stroke-linecap="round"/>
+<polygon points="48,31 63,39.5 48,48 33,39.5" fill="#5EEAD4"/><polygon points="33,39.5 48,48 48,66 33,57.5" fill="#2DD4BF"/><polygon points="63,39.5 48,48 48,66 63,57.5" fill="#0F9D8C"/>
+</g></svg>

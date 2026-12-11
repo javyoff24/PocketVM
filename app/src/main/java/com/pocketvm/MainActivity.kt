@@ -72,6 +72,8 @@ private fun PocketVmApp() {
     var pendingDelete by remember { mutableStateOf<VirtualMachine?>(null) }
     var pendingIsoVmId by remember { mutableStateOf<String?>(null) }
     var storageRefresh by remember { mutableIntStateOf(0) }
+    var engineTestRunning by remember { mutableStateOf(false) }
+    var engineTestResult by remember { mutableStateOf<String?>(null) }
     val engineStatus = remember(context) { QemuEngine.inspect(context) }
 
     val isoRepository = remember(context) { com.pocketvm.vm.IsoRepository(context) }
@@ -171,8 +173,27 @@ private fun PocketVmApp() {
         }
     ) { padding ->
         when (selectedTab) {
-            0 -> Dashboard(machines, engineStatus.message, engineStatus.hostAbi, Modifier.padding(padding),
-                { showCreateDialog = true },
+            0 -> Dashboard(
+                machines = machines,
+                engineMessage = engineStatus.message,
+                hostAbi = engineStatus.hostAbi,
+                engineAvailable = engineStatus.available,
+                engineTestRunning = engineTestRunning,
+                engineTestResult = engineTestResult,
+                modifier = Modifier.padding(padding),
+                onRunEngineTest = {
+                    scope.launch {
+                        engineTestRunning = true
+                        engineTestResult = null
+                        val result = withContext(Dispatchers.IO) { QemuEngine.runVersion(context) }
+                        engineTestResult = result.fold(
+                            onSuccess = { "SUCCESS — QEMU started successfully:\n\${it}" },
+                            onFailure = { "FAILED — \${it.message ?: "Unknown QEMU startup error."}" }
+                        )
+                        engineTestRunning = false
+                    }
+                },
+                onCreateVm = { showCreateDialog = true },
                 { vm ->
                     runCatching {
                         QemuForegroundService.start(context, vm.id)
@@ -227,7 +248,11 @@ private fun Dashboard(
     machines: List<VirtualMachine>,
     engineMessage: String,
     hostAbi: String,
+    engineAvailable: Boolean,
+    engineTestRunning: Boolean,
+    engineTestResult: String?,
     modifier: Modifier = Modifier,
+    onRunEngineTest: () -> Unit,
     onCreateVm: () -> Unit,
     onStart: (VirtualMachine) -> Unit,
     onDelete: (VirtualMachine) -> Unit
@@ -287,6 +312,20 @@ private fun Dashboard(
                         Text("Engine status", fontWeight = FontWeight.SemiBold, color = Ink)
                         Text(engineMessage, color = Muted, fontSize = 12.sp)
                         Text("Host ABI: $hostAbi", color = Muted, fontSize = 11.sp)
+                        Button(
+                            onClick = onRunEngineTest,
+                            enabled = engineAvailable && !engineTestRunning,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(if (engineTestRunning) "Testing QEMU…" else "Test QEMU startup")
+                        }
+                        engineTestResult?.let { result ->
+                            Text(
+                                result,
+                                color = if (result.startsWith("SUCCESS")) Color(0xFF16803C) else Color(0xFFB42318),
+                                fontSize = 11.sp
+                            )
+                        }
                     }
                 }
             }

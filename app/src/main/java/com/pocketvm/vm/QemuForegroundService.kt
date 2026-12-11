@@ -128,6 +128,19 @@ class QemuForegroundService : Service() {
             .setContentIntent(openApp)
             .setOngoing(true)
         return if (message.contains("running")) {
+            val activeVm = repository.list().firstOrNull { processManager.isRunning(it.id) }
+            val activePort = activeVm?.let { processManager.vncPort(it.id) }
+            if (activeVm != null && activePort != null) {
+                val viewerIntent = Intent(this, com.pocketvm.VncViewerActivity::class.java).apply {
+                    putExtra(com.pocketvm.VncViewerActivity.EXTRA_PORT, activePort)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                val viewerPending = PendingIntent.getActivity(
+                    this, 2, viewerIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                notification.addAction(Notification.Action.Builder(null, "Display", viewerPending).build())
+            }
             val stopIntent = Intent(this, QemuForegroundService::class.java).apply {
                 action = ACTION_STOP
                 putExtra(EXTRA_VM_ID, repository.list().firstOrNull { processManager.isRunning(it.id) }?.id)

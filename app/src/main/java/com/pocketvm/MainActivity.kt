@@ -266,6 +266,8 @@ private fun PocketVmApp() {
                 engineAvailable = engineStatus.available,
                 engineTestRunning = engineTestRunning,
                 engineTestResult = engineTestResult,
+                activeVmId = activeVmId,
+                activeVncPort = activeVncPort,
                 modifier = Modifier.padding(padding),
                 onRunEngineTest = {
                     scope.launch {
@@ -370,6 +372,8 @@ private fun Dashboard(
     engineAvailable: Boolean,
     engineTestRunning: Boolean,
     engineTestResult: String?,
+    activeVmId: String?,
+    activeVncPort: Int,
     modifier: Modifier = Modifier,
     onRunEngineTest: () -> Unit,
     onCreateVm: () -> Unit,

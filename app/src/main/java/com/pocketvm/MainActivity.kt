@@ -238,7 +238,12 @@ private fun PocketVmApp() {
                     }.onFailure { notice = it.message ?: "Could not detach ISO." }
                 }
             )
-            else -> PlaceholderScreen("Settings", "Rootless mode · Local VM configuration · QEMU TCG planned", Modifier.padding(padding))
+            else -> SettingsScreen(
+                engineMessage = engineStatus.message,
+                hostAbi = engineStatus.hostAbi,
+                engineAvailable = engineStatus.available,
+                modifier = Modifier.padding(padding)
+            )
         }
     }
 }
@@ -510,5 +515,74 @@ private fun PlaceholderScreen(title: String, description: String, modifier: Modi
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
         Spacer(Modifier.height(8.dp)); Text(description, color = Muted)
+    }
+}
+
+
+@Composable
+private fun SettingsScreen(
+    engineMessage: String,
+    hostAbi: String,
+    engineAvailable: Boolean,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        modifier.fillMaxSize().padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Spacer(Modifier.height(20.dp))
+            Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text("PocketVM preferences and system information", color = Muted, fontSize = 13.sp)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Ink), shape = RoundedCornerShape(22.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Image(painterResource(R.drawable.ic_pocketvm_mark), "PocketVM logo", Modifier.size(54.dp))
+                    Column {
+                        Text("PocketVM", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Virtual machines in your pocket.", color = Color(0xFFC5D3D1), fontSize = 12.sp)
+                        Text("Version 0.1.0 · Early access", color = Teal, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Border)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("ENGINE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text("QEMU status", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text(engineMessage, color = Muted, fontSize = 12.sp)
+                    Text("Host architecture: $hostAbi", color = Muted, fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).background(if (engineAvailable) Color(0xFF16A36A) else Color(0xFFD97706), RoundedCornerShape(50)))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (engineAvailable) "Engine binary available" else "Engine unavailable",
+                            color = if (engineAvailable) Color(0xFF16803C) else Color(0xFFB45309),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Border)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("ABOUT POCKETVM", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Text("Open source · No root · No cloud", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "PocketVM runs virtual machines locally. Performance and supported guest systems depend on your Android device and VM configuration.",
+                        color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                    )
+                }
+            }
+        }
+        item { Spacer(Modifier.height(12.dp)) }
     }
 }

@@ -5,18 +5,23 @@ import java.io.File
 /**
  * Builds an argument vector for the Android-hosted QEMU system binary.
  *
- * This deliberately returns arguments rather than a shell command so paths
- * containing spaces or shell metacharacters remain single, safe arguments.
- * It does not start QEMU; a verified executable and display backend are still
- * required before the app can launch a guest.
+ * The VNC server is bound to IPv4 loopback only. PocketVM's in-app viewer will
+ * connect locally; the guest display is never exposed to the device network.
  */
 object QemuCommandBuilder {
-    fun build(vm: VirtualMachine, disk: File, iso: File? = null, executable: File? = null): List<String> {
+    fun build(
+        vm: VirtualMachine,
+        disk: File,
+        iso: File? = null,
+        executable: File? = null,
+        vncDisplay: Int = 0
+    ): List<String> {
         require(vm.architecture == "aarch64" || vm.architecture == "x86_64") {
             "Unsupported guest architecture: ${vm.architecture}"
         }
         require(vm.ramMb in 256..(1024 * 1024)) { "Invalid guest RAM size." }
         require(vm.cpuCores in 1..256) { "Invalid guest CPU count." }
+        require(vncDisplay in 0..99) { "VNC display number must be between 0 and 99." }
         require(disk.isFile && disk.canRead()) { "Virtual disk is missing or unreadable." }
         if (iso != null) require(iso.isFile && iso.canRead()) { "ISO is missing or unreadable." }
 
@@ -46,7 +51,14 @@ object QemuCommandBuilder {
                 addAll(listOf("-drive", "file=${iso.absolutePath},media=cdrom,format=raw,readonly=on"))
                 addAll(listOf("-boot", "order=d"))
             }
-            addAll(listOf("-display", "none", "-serial", "stdio", "-monitor", "none"))
+            addAll(
+                listOf(
+                    "-display", "none",
+                    "-vnc", "127.0.0.1:$vncDisplay",
+                    "-serial", "stdio",
+                    "-monitor", "none"
+                )
+            )
         }
     }
 }

@@ -10,6 +10,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,10 +45,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Ink = Color(0xFF17191D)
-private val Muted = Color(0xFF737984)
-private val Accent = Color(0xFF2563EB)
-private val Canvas = Color(0xFFF6F7F9)
+private val Ink = Color(0xFF0B1220)
+private val Muted = Color(0xFF687782)
+private val Accent = Color(0xFF0F9D8C)
+private val Teal = Color(0xFF2DD4BF)
+private val Canvas = Color(0xFFF3F7F7)
+private val Border = Color(0xFFE1E9E8)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -162,13 +167,13 @@ private fun PocketVmApp() {
     Scaffold(
         containerColor = Canvas,
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
+            NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
                 NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Outlined.Computer, "Virtual machines") }, label = { Text("Machines") })
+                    icon = { Icon(Icons.Outlined.Computer, "Virtual machines") }, label = { Text("Machines") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, selectedTextColor = Accent, indicatorColor = Color(0xFFE3F7F3)))
                 NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Outlined.Storage, "Storage") }, label = { Text("Storage") })
+                    icon = { Icon(Icons.Outlined.Storage, "Storage") }, label = { Text("Storage") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, selectedTextColor = Accent, indicatorColor = Color(0xFFE3F7F3)))
                 NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Outlined.Settings, "Settings") }, label = { Text("Settings") })
+                    icon = { Icon(Icons.Outlined.Settings, "Settings") }, label = { Text("Settings") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, selectedTextColor = Accent, indicatorColor = Color(0xFFE3F7F3)))
             }
         }
     ) { padding ->
@@ -260,23 +265,28 @@ private fun Dashboard(
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Spacer(Modifier.height(18.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painter = painterResource(R.drawable.ic_pocketvm_mark), contentDescription = "PocketVM", modifier = Modifier.size(48.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("PocketVM", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Ink)
-                    Text("Your virtual machines", color = Muted, fontSize = 14.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Pocket", fontSize = 25.sp, fontWeight = FontWeight.Medium, color = Ink, letterSpacing = (-1).sp)
+                        Text("VM", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Accent, letterSpacing = (-1).sp)
+                    }
+                    Text("Your virtual machines", color = Muted, fontSize = 13.sp)
                 }
-                Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFFE9EFFD)) {
-                    Icon(Icons.Outlined.Computer, null, tint = Accent, modifier = Modifier.padding(12.dp).size(24.dp))
+                Surface(shape = RoundedCornerShape(50), color = Color(0xFFE3F7F3)) {
+                    Text("NO ROOT", color = Color(0xFF087E70), fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp), letterSpacing = 0.7.sp)
                 }
             }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Ink), shape = RoundedCornerShape(22.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = Ink), shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, Color(0xFF1D3540))) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("LOCAL VIRTUALIZATION", color = Color.White.copy(alpha = .68f), fontSize = 11.sp)
+                    Text("LOCAL VIRTUALIZATION", color = Teal, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     Text("Your systems,\nyour device.", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Create and manage virtual machine configurations on this device.", color = Color.White.copy(alpha = .72f), fontSize = 13.sp)
-                    Button(onClick = onCreateVm, shape = RoundedCornerShape(12.dp)) {
+                    Text("Create and manage virtual machines directly on this device.", color = Color(0xFFC5D3D1), fontSize = 13.sp, lineHeight = 19.sp)
+                    Button(onClick = onCreateVm, shape = RoundedCornerShape(13.dp), colors = ButtonDefaults.buttonColors(containerColor = Teal, contentColor = Ink)) {
                         Icon(Icons.Outlined.Add, null, modifier = Modifier.size(18.dp)); Text("  Create VM")
                     }
                 }
@@ -290,7 +300,7 @@ private fun Dashboard(
         }
         if (machines.isEmpty()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Border)) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.size(54.dp).background(Canvas, RoundedCornerShape(17.dp)), contentAlignment = Alignment.Center) {
@@ -392,7 +402,7 @@ private fun StorageScreen(
         }
         if (machines.isEmpty()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Border)) {
                     Text("Create a virtual machine first to manage its storage.", Modifier.padding(20.dp), color = Muted)
                 }
             }

@@ -16,8 +16,8 @@ object QemuCommandBuilder {
         executable: File? = null,
         vncDisplay: Int = 0
     ): List<String> {
-        require(vm.architecture == "aarch64" || vm.architecture == "x86_64") {
-            "Unsupported guest architecture: ${vm.architecture}"
+        require(vm.architecture == "aarch64") {
+            "This PocketVM engine build supports AArch64 guests only; got: ${vm.architecture}"
         }
         require(vm.ramMb in 256..(1024 * 1024)) { "Invalid guest RAM size." }
         require(vm.cpuCores in 1..256) { "Invalid guest CPU count." }

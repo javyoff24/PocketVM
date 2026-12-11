@@ -57,22 +57,23 @@ object QemuEngine {
         val outputFile = File.createTempFile("pocketvm-qemu-version-", ".log", context.cacheDir)
         var process: Process? = null
         try {
-            process = ProcessBuilder(executable.absolutePath, "--version")
+            val launchedProcess = ProcessBuilder(executable.absolutePath, "--version")
                 .directory(context.filesDir)
                 .redirectErrorStream(true)
                 .redirectOutput(outputFile)
                 .start()
+            process = launchedProcess
 
-            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
-                process.destroyForcibly()
-                process.waitFor()
+            if (!launchedProcess.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                launchedProcess.destroyForcibly()
+                launchedProcess.waitFor()
                 throw IllegalStateException("QEMU --version timed out after $timeoutSeconds seconds.")
             }
 
             val output = outputFile.readText().trim()
-            check(process.exitValue() == 0) {
+            check(launchedProcess.exitValue() == 0) {
                 buildString {
-                    append("QEMU exited with code " + process.exitValue() + ".")
+                    append("QEMU exited with code " + launchedProcess.exitValue() + ".")
                     if (output.isNotBlank()) append("\n").append(output)
                 }
             }

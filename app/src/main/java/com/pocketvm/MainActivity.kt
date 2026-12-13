@@ -50,6 +50,7 @@ private fun PocketVmApp(context: Context) {
     val executor = remember { Executors.newSingleThreadExecutor() }
     var isoReady by remember { mutableStateOf(File(context.filesDir, "images/windows10.iso").let { it.isFile && it.length() > 1024L * 1024L * 1024L }) }
     var busy by remember { mutableStateOf(false) }
+    var downloadPercent by remember { mutableIntStateOf(0) }
     var vmStarted by remember { mutableStateOf(false) }
     var bootFromDisk by remember { mutableStateOf(context.getSharedPreferences("pocketvm", Context.MODE_PRIVATE).getBoolean("bootFromDisk", false)) }
     var status by remember { mutableStateOf("Windows 10 virtual machine hali sozlanmagan.") }
@@ -137,6 +138,52 @@ private fun PocketVmApp(context: Context) {
                         StatusLine("Windows ISO", if (isoReady) "Tayyor" else "Tanlanmagan", isoReady)
                         StatusLine("Virtual disk", if (diskReady) "Tayyor" else "Yaratilmagan", diskReady)
                         StatusLine("QEMU x86_64 engine", if (engine != null) "Topildi" else "Hali mavjud emas", engine != null)
+                        Button(
+                            onClick = {
+                                busy = true
+                                downloadPercent = 0
+                                status = "Microsoft serveridan English x64 ISO havolasi olinmoqda..."
+                                executor.execute {
+                                    try {
+                                        val downloaded = MicrosoftIsoDownload.downloadEnglishX64(context) { received, total ->
+                                            val percent = if (total > 0L) ((received * 100L) / total).toInt().coerceIn(0, 100) else 0
+                                            android.os.Handler(context.mainLooper).post {
+                                                downloadPercent = percent
+                                                status = if (total > 0L) {
+                                                    "Windows ISO yuklanmoqda: $percent% (" + (received / (1024L * 1024L)) + " / " + (total / (1024L * 1024L)) + " MB)"
+                                                } else {
+                                                    "Windows ISO yuklanmoqda: " + (received / (1024L * 1024L)) + " MB"
+                                                }
+                                            }
+                                        }
+                                        android.os.Handler(context.mainLooper).post {
+                                            isoReady = downloaded.isFile && downloaded.length() > 1_000_000_000L
+                                            busy = false
+                                            downloadPercent = 100
+                                            status = if (isoReady) "Windows 10 English x64 ISO yuklandi." else "ISO fayli yaroqli emas."
+                                        }
+                                    } catch (e: Exception) {
+                                        android.os.Handler(context.mainLooper).post {
+                                            busy = false
+                                            status = "Windows ISO yuklash xatosi: " + (e.message ?: "noma'lum xato")
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !busy && !isoReady,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink)
+                        ) {
+                            Text(if (busy) "Downloading Windows 10..." else if (isoReady) "Windows 10 ISO ready" else "Download Windows 10 (English x64)")
+                        }
+                        if (busy && downloadPercent > 0) {
+                            LinearProgressIndicator(
+                                progress = { downloadPercent / 100f },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Accent
+                            )
+                            Text("$downloadPercent%", color = Muted, fontSize = 12.sp)
+                        }
                         Button(
                             onClick = { isoPicker.launch(arrayOf("application/octet-stream", "application/x-iso9660-image", "*/*")) },
                             enabled = !busy, modifier = Modifier.fillMaxWidth(),

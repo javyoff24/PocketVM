@@ -6,8 +6,9 @@ PocketVM is a rootless Android virtual-machine app targeting **real Windows 10 x
 
 - Android app source and Compose UI compile successfully in GitHub Actions.
 - The app includes ISO import, RAM selection, sparse RAW disk creation, a foreground QEMU service, an in-app VNC/RFB display client, touch mouse input, and an on-screen text keyboard.
-- The QEMU engine workflow is building the Android/Bionic ARM64 host binaries with both `aarch64-softmmu` and `x86_64-softmmu` guest targets.
-- **A successful QEMU x86_64 build, Windows installation, and real-device boot have not yet been confirmed.** Do not treat an APK-only build as proof that Windows boots.
+- GitHub Actions successfully compiled both QEMU guest targets for the Android ARM64 host, passed the Android ELF packaging gate, bundled PC BIOS firmware, and produced a Windows x64 APK containing `libqemu-system-x86_64.so`.
+- The latest engine workflow also caches its debug signing key so future CI APK builds can update the same test installation.
+- **Windows installation and real-device boot have not yet been confirmed.** CI verifies the build and APK contents, not a successful Windows boot on the phone.
 
 ## Architecture
 

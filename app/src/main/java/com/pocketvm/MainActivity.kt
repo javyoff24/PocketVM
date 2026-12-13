@@ -155,7 +155,7 @@ private fun PocketVmApp(context: Context) {
                                 Text("$ramMb MB", color = Muted, fontSize = 12.sp)
                             }
                         }
-                        Slider(value = ramMb.toFloat(), onValueChange = { ramMb = ((it.toInt() / 256) * 256).coerceIn(1024, 4096) }, valueRange = 1024f..4096f, steps = 11)
+                        Slider(value = ramMb.toFloat(), onValueChange = { ramMb = ((it.toInt() / 256) * 256).coerceIn(2048, 4096) }, valueRange = 2048f..4096f, steps = 7)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Storage, tint = Accent, contentDescription = null)
                             Spacer(Modifier.width(10.dp))

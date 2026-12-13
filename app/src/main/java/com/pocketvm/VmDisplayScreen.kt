@@ -101,7 +101,6 @@ fun VmDisplayScreen(onBack: () -> Unit, onStop: () -> Unit) {
                             onDragCancel = { client.sendPointer(0, 0, 0) }
                         )
                     }
-        .focusable()
             )
             Text("Ekranga teging — sichqoncha · Uzoq bosish — o'ng tugma · Jismoniy klaviatura qo'llab-quvvatlanadi", color = Color(0xFF91A0B5), fontSize = 11.sp)
         }

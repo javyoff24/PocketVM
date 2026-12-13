@@ -14,27 +14,30 @@ import java.io.File
 import java.io.FileOutputStream
 
 class QemuVmService : Service() {
-    private var process: Process? = null
+    @Volatile private var process: Process? = null
+    @Volatile private var launching = false
     private var wakeLock: PowerManager.WakeLock? = null
-    private val serviceThread = Thread.currentThread()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification("Windows 10 virtual machine ishlayapti"))
-        if (process == null) {
+        if (process == null && !launching) {
+            launching = true
             val iso = intent?.getStringExtra(EXTRA_ISO)?.let(::File)
             val disk = intent?.getStringExtra(EXTRA_DISK)?.let(::File)
             val ramMb = intent?.getIntExtra(EXTRA_RAM_MB, 2048) ?: 2048
             Thread {
                 try {
                     startQemu(iso, disk, ramMb)
-                    val exitCode = process?.waitFor() ?: -1
+                    process?.waitFor()
                     stopSelf()
                 } catch (error: Exception) {
                     android.util.Log.e(TAG, "QEMU stopped unexpectedly", error)
                     stopSelf()
+                } finally {
+                    launching = false
                 }
             }.start()
         }
@@ -42,8 +45,10 @@ class QemuVmService : Service() {
     }
 
     private fun startQemu(iso: File?, disk: File?, ramMb: Int) {
-        require(iso?.isFile == true) { "Windows ISO topilmadi." }
-        require(disk?.isFile == true) { "Virtual disk topilmadi." }
+        val isoFile = requireNotNull(iso) { "Windows ISO topilmadi." }
+        val diskFile = requireNotNull(disk) { "Virtual disk topilmadi." }
+        require(isoFile.isFile) { "Windows ISO topilmadi." }
+        require(diskFile.isFile) { "Virtual disk topilmadi." }
         val executable = File(applicationInfo.nativeLibraryDir, "libqemu-system-x86_64.so")
         require(executable.isFile && executable.canExecute()) {
             "QEMU x86_64 engine APK ichida topilmadi yoki bajarish ruxsati yo'q."
@@ -75,9 +80,9 @@ class QemuVmService : Service() {
             "-rtc", "base=localtime",
             "-no-reboot",
             "-device", "ich9-ahci,id=ahci",
-            "-drive", "file=${disk.absolutePath},if=none,id=systemdisk,format=raw",
+            "-drive", "file=${diskFile.absolutePath},if=none,id=systemdisk,format=raw",
             "-device", "ide-hd,drive=systemdisk,bus=ahci.0",
-            "-drive", "file=${iso.absolutePath},if=none,media=cdrom,readonly=on,id=installmedia",
+            "-drive", "file=${isoFile.absolutePath},if=none,media=cdrom,readonly=on,id=installmedia",
             "-device", "ide-cd,drive=installmedia,bus=ahci.1",
             "-boot", "order=d",
             "-netdev", "user,id=net0",

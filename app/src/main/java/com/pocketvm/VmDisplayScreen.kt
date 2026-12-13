@@ -27,6 +27,7 @@ import kotlinx.coroutines.delay
 fun VmDisplayScreen(onBack: () -> Unit, onStop: () -> Unit) {
     var frame by remember { mutableStateOf<Bitmap?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var keyboardText by remember { mutableStateOf("") }
     val client = remember {
         VncClient(
             port = 5900,
@@ -128,6 +129,33 @@ fun VmDisplayScreen(onBack: () -> Unit, onStop: () -> Unit) {
                     .focusable()
             )
             Text("Ekranga teging — sichqoncha · Uzoq bosish — o'ng tugma · Jismoniy klaviatura qo'llab-quvvatlanadi", color = Color(0xFF91A0B5), fontSize = 11.sp)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(
+                value = keyboardText,
+                onValueChange = { keyboardText = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("Windows klaviaturasi") }
+            )
+            Button(onClick = {
+                keyboardText.forEach { character ->
+                    val keysym = when (character.code) {
+                        10, 13 -> 0xff0d
+                        9 -> 0xff09
+                        else -> if (character.code <= 0xff) character.code else 0x01000000 or character.code
+                    }
+                    client.sendKey(keysym, true)
+                    client.sendKey(keysym, false)
+                }
+                keyboardText = ""
+            }, enabled = keyboardText.isNotEmpty()) { Text("Yuborish") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { client.sendKey(0xff0d, true); client.sendKey(0xff0d, false) }) { Text("Enter") }
+            OutlinedButton(onClick = { client.sendKey(0xff09, true); client.sendKey(0xff09, false) }) { Text("Tab") }
+            OutlinedButton(onClick = { client.sendKey(0xff08, true); client.sendKey(0xff08, false) }) { Text("⌫") }
+            OutlinedButton(onClick = { client.sendKey(0xff1b, true); client.sendKey(0xff1b, false) }) { Text("Esc") }
         }
         if (error != null) {
             Text(error!!, color = Color(0xFFFF8A80), fontSize = 12.sp)

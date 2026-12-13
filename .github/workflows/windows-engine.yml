@@ -6,8 +6,6 @@ on:
     branches: [windows10-foundation]
     paths:
       - "engine/qemu/**"
-      - "app/**"
-      - ".github/workflows/windows-engine.yml"
 
 permissions:
   contents: read

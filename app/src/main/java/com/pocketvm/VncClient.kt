@@ -110,7 +110,7 @@ class VncClient(
                 }
                 2 -> Unit // bell
                 3 -> {
-                    input.skipBytes(3)
+                    skipBytesFully(input, 3)
                     val length = input.readInt().coerceIn(0, 1_048_576)
                     skipBytesFully(input, length)
                 }
@@ -145,13 +145,15 @@ class VncClient(
     }
 
     private fun requestFrame(out: DataOutputStream, incremental: Boolean) {
-        out.writeByte(3)
-        out.writeByte(if (incremental) 1 else 0)
-        out.writeShort(0)
-        out.writeShort(0)
-        out.writeShort(framebufferWidth)
-        out.writeShort(framebufferHeight)
-        out.flush()
+        synchronized(this) {
+            out.writeByte(3)
+            out.writeByte(if (incremental) 1 else 0)
+            out.writeShort(0)
+            out.writeShort(0)
+            out.writeShort(framebufferWidth)
+            out.writeShort(framebufferHeight)
+            out.flush()
+        }
     }
 
     private fun readFramebufferUpdate(input: DataInputStream, out: DataOutputStream) {

@@ -51,7 +51,7 @@ private fun PocketVmApp(context: Context) {
     var isoReady by remember { mutableStateOf(File(context.filesDir, "images/windows10.iso").exists()) }
     var busy by remember { mutableStateOf(false) }
     var vmStarted by remember { mutableStateOf(false) }
-    var bootFromDisk by remember { mutableStateOf(false) }
+    var bootFromDisk by remember { mutableStateOf(context.getSharedPreferences("pocketvm", Context.MODE_PRIVATE).getBoolean("bootFromDisk", false)) }
     var status by remember { mutableStateOf("Windows 10 virtual machine hali sozlanmagan.") }
     var ramMb by remember { mutableIntStateOf(2048) }
     var diskGb by remember { mutableIntStateOf(64) }
@@ -198,7 +198,10 @@ private fun PocketVmApp(context: Context) {
                                 Text("Windows o'rnatilgan")
                                 Text("O'rnatishdan keyin diskdan yuklash", color = Muted, fontSize = 11.sp)
                             }
-                            Switch(checked = bootFromDisk, onCheckedChange = { bootFromDisk = it })
+                            Switch(checked = bootFromDisk, onCheckedChange = {
+                                bootFromDisk = it
+                                context.getSharedPreferences("pocketvm", Context.MODE_PRIVATE).edit().putBoolean("bootFromDisk", it).apply()
+                            })
                         }
                         Text("VM holati", fontWeight = FontWeight.Bold)
                         Text(status, color = Muted, fontSize = 13.sp)

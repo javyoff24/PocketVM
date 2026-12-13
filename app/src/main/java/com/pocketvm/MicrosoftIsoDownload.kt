@@ -5,6 +5,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.util.UUID
 
 /** Resolves a short-lived ISO URL through Microsoft's public download endpoints. */
@@ -75,6 +76,21 @@ object MicrosoftIsoDownload {
             }
             if (partial.length() < 1_000_000_000L) {
                 throw IllegalStateException("Yuklangan fayl ISO hajmiga mos kelmaydi (" + partial.length() + " bayt).")
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            partial.inputStream().buffered().use { input ->
+                val hashBuffer = ByteArray(1024 * 1024)
+                while (true) {
+                    val count = input.read(hashBuffer)
+                    if (count < 0) break
+                    digest.update(hashBuffer, 0, count)
+                }
+            }
+            val sha256 = digest.digest().joinToString("") { "%02X".format(it) }
+            val officialSha256 = "A6F470CA6D331EB353B815C043E327A347F594F37FF525F17764738FE812852E"
+            if (!sha256.equals(officialSha256, ignoreCase = true)) {
+                partial.delete()
+                throw IllegalStateException("ISO SHA-256 tekshiruvidan o'tmadi. Fayl xavfsizlik uchun o'chirildi.")
             }
             if (destination.exists()) destination.delete()
             if (!partial.renameTo(destination)) {

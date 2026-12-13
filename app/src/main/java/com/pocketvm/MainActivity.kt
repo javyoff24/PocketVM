@@ -164,7 +164,7 @@ private fun PocketVmApp(context: Context) {
                                 Text("$diskGb GB · RAW sparse image", color = Muted, fontSize = 12.sp)
                             }
                         }
-                        Slider(value = diskGb.toFloat(), onValueChange = { diskGb = ((it.toInt() / 8) * 8).coerceIn(32, 128) }, valueRange = 32f..128f, steps = 11)
+                        Slider(value = diskGb.toFloat(), onValueChange = { diskGb = ((it.toInt() / 8) * 8).coerceIn(32, 128) }, valueRange = 32f..128f, steps = 11, enabled = !diskReady)
                         OutlinedButton(
                             onClick = {
                                 busy = true
@@ -186,8 +186,8 @@ private fun PocketVmApp(context: Context) {
                                     }
                                 }
                             },
-                            enabled = !busy, modifier = Modifier.fillMaxWidth()
-                        ) { Text(if (diskReady) "Virtual diskni qayta yaratish" else "Virtual disk yaratish") }
+                            enabled = !busy && !diskReady, modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (diskReady) "Virtual disk tayyor" else "Virtual disk yaratish") }
                     }
                 }
 

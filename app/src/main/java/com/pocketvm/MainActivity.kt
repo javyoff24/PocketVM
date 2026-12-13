@@ -232,7 +232,6 @@ private fun PocketVmApp(context: Context) {
                 Text("PocketVM · Rootless · Local storage · No cloud", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
             }
-            }
         }
     }
     DisposableEffect(Unit) { onDispose { executor.shutdown() } }

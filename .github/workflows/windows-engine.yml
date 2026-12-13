@@ -69,6 +69,11 @@ jobs:
           bash engine/qemu/package-guest-android.sh x86_64
           bash engine/qemu/package-guest-android.sh aarch64
 
+      - name: Package QEMU PC firmware assets
+        run: |
+          mkdir -p app/src/main/assets/qemu
+          cp -a engine/qemu/work/android-qemu/qemu-11.1.4/pc-bios/. app/src/main/assets/qemu/
+
       - name: Build PocketVM APK with QEMU
         run: gradle --no-daemon :app:assembleDebug
 

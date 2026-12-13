@@ -7,6 +7,7 @@ on:
     paths:
       - "engine/qemu/*.sh"
       - "engine/qemu/targets.conf"
+      - ".github/workflows/windows-engine.yml"
 
 concurrency:
   group: pocketvm-windows-engine
@@ -76,6 +77,11 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/qemu
           cp -a engine/qemu/work/android-qemu/qemu-11.1.4/pc-bios/. app/src/main/assets/qemu/
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
 
       - name: Build PocketVM APK with QEMU
         run: gradle --no-daemon :app:assembleDebug

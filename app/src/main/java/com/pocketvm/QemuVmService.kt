@@ -46,9 +46,9 @@ class QemuVmService : Service() {
     }
 
     private fun startQemu(iso: File?, disk: File?, ramMb: Int, bootFromDisk: Boolean) {
-        val isoFile = requireNotNull(iso) { "Windows ISO topilmadi." }
+        val isoFile = iso
         val diskFile = requireNotNull(disk) { "Virtual disk topilmadi." }
-        require(isoFile.isFile) { "Windows ISO topilmadi." }
+        if (!bootFromDisk) require(isoFile?.isFile == true) { "Windows ISO topilmadi." }
         require(diskFile.isFile) { "Virtual disk topilmadi." }
         val executable = File(applicationInfo.nativeLibraryDir, "libqemu-system-x86_64.so")
         require(executable.isFile && executable.canExecute()) {

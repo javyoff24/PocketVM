@@ -61,14 +61,17 @@ fun VmDisplayScreen(onBack: () -> Unit, onStop: () -> Unit) {
             }
         } else {
             val current = frame!!
+            Box(
+                Modifier.fillMaxWidth().weight(1f).background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
             Image(
                 bitmap = current.asImageBitmap(),
                 contentDescription = "Windows 10 virtual desktop",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .background(Color.Black)
+                    .aspectRatio(current.width.toFloat() / current.height.toFloat())
                     .pointerInput(client, current.width, current.height) {
                         detectTapGestures(
                             onTap = { point ->
@@ -102,6 +105,7 @@ fun VmDisplayScreen(onBack: () -> Unit, onStop: () -> Unit) {
                         )
                     }
             )
+            }
             Text("Ekranga teging — sichqoncha · Uzoq bosish — o'ng tugma · Jismoniy klaviatura qo'llab-quvvatlanadi", color = Color(0xFF91A0B5), fontSize = 11.sp)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

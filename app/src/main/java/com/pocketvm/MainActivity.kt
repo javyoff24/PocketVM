@@ -1,11 +1,14 @@
 package com.pocketvm
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -40,7 +43,7 @@ private val Ink = Color(0xFF142033)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { PocketVmApp(applicationContext) }
+        setContent { PocketVmApp(this) }
     }
 }
 
@@ -65,6 +68,17 @@ private fun PocketVmApp(context: Context) {
         )
     }
     var diskReady by remember { mutableStateOf(diskFile.isFile && diskFile.length() >= 32L * 1024L * 1024L * 1024L) }
+
+    SideEffect {
+        val activity = context as? ComponentActivity
+        activity?.requestedOrientation = if (vmStarted) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        activity?.window?.let { window ->
+            val controller = WindowInsetsControllerCompat(window, window.decorView)
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (vmStarted) controller.hide(WindowInsetsCompat.Type.systemBars())
+            else controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
 
     val isoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {

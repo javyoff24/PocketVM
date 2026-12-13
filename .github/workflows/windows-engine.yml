@@ -5,7 +5,12 @@ on:
   push:
     branches: [windows10-foundation]
     paths:
-      - "engine/qemu/**"
+      - "engine/qemu/*.sh"
+      - "engine/qemu/targets.conf"
+
+concurrency:
+  group: pocketvm-windows-engine
+  cancel-in-progress: true
 
 permissions:
   contents: read

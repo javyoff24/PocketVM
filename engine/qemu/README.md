@@ -13,7 +13,7 @@ The Android application now contains:
 - A loopback-only VNC server and a small RFB client for the in-app desktop.
 - Touch mouse controls and on-screen text/key input.
 
-**A successful Android APK compile does not prove QEMU compiled, that the QEMU executable runs on the phone, or that Windows boots.** The Windows x64 engine workflow and physical-device validation are separate checks. At the time of this update, a complete on-device Windows installation and boot have not been confirmed.
+**Verified in GitHub Actions:** both QEMU guest targets compiled for the Android ARM64 host, the Android ELF packaging gate passed, PC BIOS assets were bundled, and the full Windows x64 APK was assembled with the x86_64 guest executable inside it. This verifies the CI build and package contents only. QEMU startup on the Honor phone, Windows installation, and guest boot still require a physical-device test.
 
 ## Build host requirements
 

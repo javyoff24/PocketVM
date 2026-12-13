@@ -54,9 +54,15 @@ private fun PocketVmApp(context: Context) {
     var bootFromDisk by remember { mutableStateOf(context.getSharedPreferences("pocketvm", Context.MODE_PRIVATE).getBoolean("bootFromDisk", false)) }
     var status by remember { mutableStateOf("Windows 10 virtual machine hali sozlanmagan.") }
     var ramMb by remember { mutableIntStateOf(2048) }
-    var diskGb by remember { mutableIntStateOf(64) }
     val engine = remember { findX64Engine(context) }
     val diskFile = remember { File(context.filesDir, "disks/windows10.raw") }
+    var diskGb by remember {
+        mutableIntStateOf(
+            if (diskFile.isFile && diskFile.length() >= 32L * 1024L * 1024L * 1024L)
+                (diskFile.length() / (1024L * 1024L * 1024L)).toInt().coerceIn(32, 128)
+            else 64
+        )
+    }
     var diskReady by remember { mutableStateOf(diskFile.isFile && diskFile.length() >= 32L * 1024L * 1024L * 1024L) }
 
     val isoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->

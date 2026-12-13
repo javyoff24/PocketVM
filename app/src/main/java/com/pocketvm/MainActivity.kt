@@ -236,7 +236,7 @@ private fun PocketVmApp(context: Context) {
                             Text("Windows 10 ni ishga tushirish")
                         }
                         Text(
-                            "Eslatma: bu boshlang'ich boshqaruv paneli. QEMU x86_64 Android build, BIOS firmware va real qurilmadagi guest boot sinovi talab qilinadi.",
+                            "Windows x64 TCG emulyatsiyasi sekin bo'lishi mumkin. Avval ISO orqali o'rnating, keyin diskdan yuklash rejimini yoqing.",
                             color = Muted, fontSize = 11.sp
                         )
                     }

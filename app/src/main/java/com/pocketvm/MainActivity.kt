@@ -100,6 +100,15 @@ private fun PocketVmApp(context: Context) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Canvas)
             )
         }) { padding ->
+            if (vmStarted) {
+                VmDisplayScreen(
+                    onBack = { vmStarted = false },
+                    onStop = {
+                        context.stopService(Intent(context, QemuVmService::class.java))
+                        vmStarted = false
+                    }
+                )
+            } else {
             Column(
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -221,6 +230,7 @@ private fun PocketVmApp(context: Context) {
                     }
                 }
                 Text("PocketVM · Rootless · Local storage · No cloud", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
             }
             }
         }

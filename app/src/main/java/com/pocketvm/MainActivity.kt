@@ -1,6 +1,7 @@
 package com.pocketvm
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -49,6 +50,7 @@ private fun PocketVmApp(context: Context) {
     val executor = remember { Executors.newSingleThreadExecutor() }
     var isoReady by remember { mutableStateOf(File(context.filesDir, "images/windows10.iso").exists()) }
     var busy by remember { mutableStateOf(false) }
+    var vmStarted by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Windows 10 virtual machine hali sozlanmagan.") }
     var ramMb by remember { mutableIntStateOf(2048) }
     var diskGb by remember { mutableIntStateOf(64) }
@@ -185,11 +187,24 @@ private fun PocketVmApp(context: Context) {
                         Text(status, color = Muted, fontSize = 13.sp)
                         Button(
                             onClick = {
-                                status = when {
-                                    !isoReady -> "Avval Windows 10 ISO faylini tanlang."
-                                    !diskReady -> "Avval virtual disk yarating."
-                                    engine == null -> "QEMU x86_64 Android engine APK ichiga hali yig'ilmagan. Windows boot hozircha yoqilmagan."
-                                    else -> "Engine topildi, ammo Windows boot komandasi va qurilma testi hali tasdiqlanmagan."
+                                when {
+                                    !isoReady -> status = "Avval Windows 10 ISO faylini tanlang."
+                                    !diskReady -> status = "Avval virtual disk yarating."
+                                    engine == null -> status = "QEMU x86_64 Android engine APK ichida topilmadi."
+                                    else -> {
+                                        try {
+                                            val startIntent = Intent(context, QemuVmService::class.java).apply {
+                                                putExtra(QemuVmService.EXTRA_ISO, File(context.filesDir, "images/windows10.iso").absolutePath)
+                                                putExtra(QemuVmService.EXTRA_DISK, diskFile.absolutePath)
+                                                putExtra(QemuVmService.EXTRA_RAM_MB, ramMb)
+                                            }
+                                            context.startForegroundService(startIntent)
+                                            vmStarted = true
+                                            status = "Windows 10 VM ishga tushirilmoqda."
+                                        } catch (error: Exception) {
+                                            status = "VM ishga tushirish xatosi: ${error.message ?: "noma'lum xato"}"
+                                        }
+                                    }
                                 }
                             },
                             enabled = !busy, modifier = Modifier.fillMaxWidth(),
@@ -200,12 +215,13 @@ private fun PocketVmApp(context: Context) {
                             Text("Windows 10 ni ishga tushirish")
                         }
                         Text(
-                            "Eslatma: bu boshlang'ich boshqaruv paneli. QEMU x86_64 Android build va real qurilmada guest boot sinovi tugamaguncha Windows ishga tushdi deb ko'rsatilmaydi.",
+                            "Eslatma: bu boshlang'ich boshqaruv paneli. QEMU x86_64 Android build, BIOS firmware va real qurilmadagi guest boot sinovi talab qilinadi.",
                             color = Muted, fontSize = 11.sp
                         )
                     }
                 }
                 Text("PocketVM · Rootless · Local storage · No cloud", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
             }
         }
     }

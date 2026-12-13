@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun PocketVmApp(context: Context) {
     val executor = remember { Executors.newSingleThreadExecutor() }
-    var isoReady by remember { mutableStateOf(File(context.filesDir, "images/windows10.iso").exists()) }
+    var isoReady by remember { mutableStateOf(File(context.filesDir, "images/windows10.iso").let { it.isFile && it.length() > 1024L * 1024L * 1024L }) }
     var busy by remember { mutableStateOf(false) }
     var vmStarted by remember { mutableStateOf(false) }
     var bootFromDisk by remember { mutableStateOf(context.getSharedPreferences("pocketvm", Context.MODE_PRIVATE).getBoolean("bootFromDisk", false)) }
@@ -57,7 +57,7 @@ private fun PocketVmApp(context: Context) {
     var diskGb by remember { mutableIntStateOf(64) }
     val engine = remember { findX64Engine(context) }
     val diskFile = remember { File(context.filesDir, "disks/windows10.raw") }
-    var diskReady by remember { mutableStateOf(diskFile.exists()) }
+    var diskReady by remember { mutableStateOf(diskFile.isFile && diskFile.length() >= 32L * 1024L * 1024L * 1024L) }
 
     val isoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {

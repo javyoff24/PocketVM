@@ -125,7 +125,7 @@ class QemuVmService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_data_usb)
+            .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle("PocketVM")
             .setContentText(message)
             .setContentIntent(openApp)

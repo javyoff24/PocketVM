@@ -28,9 +28,10 @@ class QemuVmService : Service() {
             val iso = intent?.getStringExtra(EXTRA_ISO)?.let(::File)
             val disk = intent?.getStringExtra(EXTRA_DISK)?.let(::File)
             val ramMb = intent?.getIntExtra(EXTRA_RAM_MB, 2048) ?: 2048
+            val bootFromDisk = intent?.getBooleanExtra(EXTRA_BOOT_FROM_DISK, false) ?: false
             Thread {
                 try {
-                    startQemu(iso, disk, ramMb)
+                    startQemu(iso, disk, ramMb, bootFromDisk)
                     process?.waitFor()
                     stopSelf()
                 } catch (error: Exception) {
@@ -44,7 +45,7 @@ class QemuVmService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startQemu(iso: File?, disk: File?, ramMb: Int) {
+    private fun startQemu(iso: File?, disk: File?, ramMb: Int, bootFromDisk: Boolean) {
         val isoFile = requireNotNull(iso) { "Windows ISO topilmadi." }
         val diskFile = requireNotNull(disk) { "Virtual disk topilmadi." }
         require(isoFile.isFile) { "Windows ISO topilmadi." }
@@ -65,7 +66,7 @@ class QemuVmService : Service() {
         val logFile = File(filesDir, "logs/qemu-windows10.log").apply {
             parentFile?.mkdirs()
         }
-        val args = listOf(
+        val args = mutableListOf(
             executable.absolutePath,
             "-name", "PocketVM Windows 10",
             "-machine", "q35,accel=tcg",
@@ -78,17 +79,22 @@ class QemuVmService : Service() {
             "-monitor", "none",
             "-serial", "file:${File(filesDir, "logs/windows10-serial.log").absolutePath}",
             "-rtc", "base=localtime",
-            "-no-reboot",
             "-device", "ich9-ahci,id=ahci",
             "-drive", "file=${diskFile.absolutePath},if=none,id=systemdisk,format=raw",
             "-device", "ide-hd,drive=systemdisk,bus=ahci.0",
-            "-drive", "file=${isoFile.absolutePath},if=none,media=cdrom,readonly=on,id=installmedia",
-            "-device", "ide-cd,drive=installmedia,bus=ahci.1",
-            "-boot", "order=d",
             "-netdev", "user,id=net0",
             "-device", "e1000,netdev=net0",
             "-vga", "std"
         )
+        if (bootFromDisk) {
+            args.addAll(listOf("-boot", "order=c"))
+        } else {
+            args.addAll(listOf(
+                "-drive", "file=${isoFile!!.absolutePath},if=none,media=cdrom,readonly=on,id=installmedia",
+                "-device", "ide-cd,drive=installmedia,bus=ahci.1",
+                "-boot", "order=d"
+            ))
+        }
         process = ProcessBuilder(args)
             .redirectErrorStream(true)
             .redirectOutput(logFile)
@@ -147,6 +153,7 @@ class QemuVmService : Service() {
         const val EXTRA_ISO = "com.pocketvm.extra.ISO"
         const val EXTRA_DISK = "com.pocketvm.extra.DISK"
         const val EXTRA_RAM_MB = "com.pocketvm.extra.RAM_MB"
+        const val EXTRA_BOOT_FROM_DISK = "com.pocketvm.extra.BOOT_FROM_DISK"
         private const val TAG = "PocketVM-QEMU"
         private const val CHANNEL_ID = "pocketvm_vm"
         private const val NOTIFICATION_ID = 4201

@@ -92,10 +92,9 @@ class VncClient(
                 0 -> readFramebufferUpdate(input, out)
                 1 -> {
                     input.readUnsignedByte()
-                    val firstColor = input.readUnsignedShort()
+                    input.readUnsignedShort() // first color
                     val count = input.readUnsignedShort()
-                    val skip = count * 6
-                    while (skipBytesFully(input, skip) > 0) { /* consume palette */ }
+                    skipBytesFully(input, count * 6)
                 }
                 2 -> Unit // bell
                 3 -> {

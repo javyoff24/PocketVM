@@ -23,8 +23,8 @@ object MicrosoftIsoDownload {
             "&query=&action=getskuinformationbyproductedition&sessionId=$session" +
             "&productEditionId=1626&sdVersion=2"
         val skuHtml = request(skuUrl, "GET").useText()
-        val normalizedSkuHtml = skuHtml.replace("&quot;", "\\\"").replace("&amp;", "&")
-        val skuId = Regex("""(?is)"id"\s*:\s*"?(\d+)"?.*?"language"\s*:\s*"English""")
+        val normalizedSkuHtml = skuHtml.replace("&quot;", "\"").replace("&amp;", "&")
+        val skuId = Regex("""(?is)"id"\s*:\s*"?(\\d+)"?.*?"language"\s*:\s*"English""")
             .find(normalizedSkuHtml)?.groupValues?.get(1)
             ?: throw IllegalStateException("Microsoft English language SKU was not returned.")
 
@@ -33,9 +33,9 @@ object MicrosoftIsoDownload {
             "&query=&action=GetProductDownloadLinksBySku&sessionId=$session" +
             "&skuId=$skuId&language=English&sdVersion=2"
         val linksHtml = request(linksUrl, "POST", PAGE).useText()
-        val decoded = linksHtml.replace("&amp;", "&").replace("&quot;", "\\"")
-        val isoUrl = Regex("""https://[^\\s\\"'<>]+\\.iso[^\\s\\"'<>]*""", RegexOption.IGNORE_CASE)
-            .findAll(decoded).map { it.value.trimEnd(',', ';', ')') }
+        val decoded = linksHtml.replace("&amp;", "&").replace("&quot;", "\"")
+        val isoPattern = Regex("""https://[^\s"'<>]+\.iso[^\s"'<>]*""", RegexOption.IGNORE_CASE)
+        val isoUrl = isoPattern.findAll(decoded).map { it.value.trimEnd(',', ';', ')') }
             .firstOrNull { it.contains("software.download", ignoreCase = true) }
             ?: throw IllegalStateException(
                 if (linksHtml.contains("Sentinel", true) || linksHtml.contains("rejected", true))

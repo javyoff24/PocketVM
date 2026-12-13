@@ -23,8 +23,9 @@ object MicrosoftIsoDownload {
             "&query=&action=getskuinformationbyproductedition&sessionId=$session" +
             "&productEditionId=1626&sdVersion=2"
         val skuHtml = request(skuUrl, "GET").useText()
-        val skuId = Regex("""(?is)id(?:&quot;|")?\\s*:\\s*(?:&quot;|")?(\\d+).*?English""")
-            .find(skuHtml)?.groupValues?.get(1)
+        val normalizedSkuHtml = skuHtml.replace("&quot;", "\\\"").replace("&amp;", "&")
+        val skuId = Regex("""(?is)"id"\s*:\s*"?(\d+)"?.*?"language"\s*:\s*"English""")
+            .find(normalizedSkuHtml)?.groupValues?.get(1)
             ?: throw IllegalStateException("Microsoft English language SKU was not returned.")
 
         val linksUrl = "$API?pageId=cfa9e580-a81e-4a4b-a846-7b21bf4e2e5b" +

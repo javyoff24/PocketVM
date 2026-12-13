@@ -1,27 +1,50 @@
 # PocketVM — Windows 10 Edition
 
-PocketVM is a rootless Android virtual-machine manager. The development target is **Windows 10 x64** running under QEMU TCG on Android ARM64.
+PocketVM is a rootless Android virtual-machine app targeting **real Windows 10 x64** on ARM64 Android phones.
 
-## Current status — work in progress
+## Current verification status
 
-The Android app now has a Windows VM setup screen, ISO import into app-private storage, configurable RAM, and sparse RAW virtual-disk creation. The QEMU Android/Bionic port is experimental. Existing CI work validates selected dependency and configure stages, but does **not** prove a complete x86_64 guest-capable QEMU executable or a successful Windows boot.
+- Android app source and Compose UI compile successfully in GitHub Actions.
+- The app includes ISO import, RAM selection, sparse RAW disk creation, a foreground QEMU service, an in-app VNC/RFB display client, touch mouse input, and an on-screen text keyboard.
+- The QEMU engine workflow is building the Android/Bionic ARM64 host binaries with both `aarch64-softmmu` and `x86_64-softmmu` guest targets.
+- **A successful QEMU x86_64 build, Windows installation, and real-device boot have not yet been confirmed.** Do not treat an APK-only build as proof that Windows boots.
 
-The Start button intentionally reports the missing engine instead of pretending Windows has booted.
+## Architecture
 
-## Target architecture
+- **Host:** Android ARM64 / arm64-v8a, no root.
+- **Guest:** Windows 10 x64 / x86_64.
+- **Emulator:** QEMU system emulation using TCG software CPU emulation.
+- **Machine:** Q35, AHCI virtual disk/CD-ROM, standard VGA.
+- **Network:** QEMU user-mode networking (SLIRP) with an emulated Intel E1000 adapter.
+- **Display:** QEMU VNC bound to `127.0.0.1`, rendered inside PocketVM.
+- **Input:** touch-to-mouse, long-press right click, and on-screen text/key controls.
+- **Storage:** Windows ISO and sparse RAW disk in app-private storage.
+- **Lifecycle:** Android foreground service and partial wake lock while the VM runs.
 
-- Android host: ARM64 / arm64-v8a, rootless.
-- Guest: Windows 10 x64 (x86_64).
-- Emulator: QEMU system emulation with TCG. Do not assume KVM or GPU passthrough.
-- Storage: app-private ISO and sparse RAW virtual disk.
-- Networking: QEMU user-mode networking (SLIRP), after the Android QEMU build includes and passes runtime tests.
-- Display/input: in-app framebuffer/VNC and touch-to-mouse/keyboard integration remain to be implemented and tested.
+## Build the full Windows-enabled APK
 
-## Device expectations
+Use the **PocketVM Windows x64 Engine** workflow in GitHub Actions. It builds the pinned Android ARM64 dependencies, configures and compiles QEMU for both guest targets, validates/stages the Android executable, packages QEMU PC BIOS firmware, and assembles the APK.
 
-x86_64 Windows on an ARM64 phone uses CPU emulation and can be very slow. Performance depends on the phone's CPU, cooling, available RAM, storage, and QEMU build. A sparse disk has a virtual capacity; actual host storage grows as data is written. Keep sufficient free storage. Obtain installation media from Microsoft and use a valid Windows license.
+The ordinary **PocketVM Android Build** workflow checks the Android app code only. Its APK does not contain the QEMU engine unless the engine workflow has built and staged it.
 
-## Build Android app
+## Windows installation
+
+1. Obtain a Windows 10 x64 ISO from Microsoft and use a valid Windows license.
+2. Open PocketVM and import the ISO.
+3. Create the virtual disk.
+4. Start the VM to boot the installer.
+5. Complete Windows Setup inside the VNC desktop.
+6. After Windows is installed, enable **Windows o'rnatilgan** to boot from the virtual disk without attaching the installer ISO.
+
+The VM disk is sparse: its configured capacity is not necessarily allocated immediately, but host storage usage grows as Windows writes data.
+
+## Device expectations and limitations
+
+Windows x64 on an ARM64 phone requires CPU emulation. It is substantially slower than native Windows or hardware-accelerated virtualization, and some Windows programs, drivers, or games may not work. Performance depends on CPU, cooling, available memory, and storage. Keep Android background apps closed and leave enough free storage. The app does not provide GPU passthrough or KVM acceleration.
+
+A successful CI build still needs real-device validation: executable startup, firmware lookup, VNC connection, Windows installer boot, network access, disk persistence, and reboot-to-disk.
+
+## Build the Android UI separately
 
 Requirements: Android SDK 36 and JDK 17.
 
@@ -29,10 +52,10 @@ Requirements: Android SDK 36 and JDK 17.
 gradle --no-daemon :app:assembleDebug
 ```
 
-## QEMU engine
+## QEMU engine details
 
-See [engine/qemu/README.md](engine/qemu/README.md). A QEMU binary must be compiled for Android/Bionic (ARM64 host) with the **x86_64-softmmu guest target** enabled. An AArch64 guest target alone cannot boot the x64 Windows installer.
+See [engine/qemu/README.md](engine/qemu/README.md) for pinned dependencies, Android/Bionic compatibility work, build commands, and licensing obligations.
 
 ## License
 
-PocketVM application code is MIT. QEMU and its dependencies retain their respective upstream licenses. Any distributed QEMU binary must be accompanied by the corresponding source and required notices.
+PocketVM application code is MIT. QEMU and its dependencies retain their respective upstream licenses. Any distributed QEMU binary must be accompanied by the corresponding source code and required notices.

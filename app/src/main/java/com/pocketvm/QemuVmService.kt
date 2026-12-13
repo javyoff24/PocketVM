@@ -84,6 +84,8 @@ class QemuVmService : Service() {
             "-device", "ide-hd,drive=systemdisk,bus=ahci.0",
             "-netdev", "user,id=net0",
             "-device", "e1000,netdev=net0",
+            "-usb",
+            "-device", "usb-tablet",
             "-vga", "std"
         )
         if (bootFromDisk) {

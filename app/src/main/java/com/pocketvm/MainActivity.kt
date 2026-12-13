@@ -1,300 +1,333 @@
 package com.pocketvm
 
-import android.content.*
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
-import android.graphics.BitmapFactory
+import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.TextSnippet
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
-import java.security.MessageDigest
+import java.io.FileOutputStream
+import java.io.RandomAccessFile
+import java.util.concurrent.Executors
 
-private val Navy = Color(0xFF17212B)
-private val Blue = Color(0xFF3978F6)
-private val Background = Color(0xFFF5F7FA)
-private val Muted = Color(0xFF788391)
-
-data class ClipEntry(
-    val id: Long, val kind: String, val title: String, val content: String,
-    val mime: String, val filePath: String, val created: Long, val pinned: Boolean
-)
-
-class ClipStore(context: Context) : SQLiteOpenHelper(context, "clipmaster.db", null, 1) {
-    override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE clips(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, content TEXT NOT NULL, mime TEXT NOT NULL, file_path TEXT NOT NULL, created INTEGER NOT NULL, pinned INTEGER NOT NULL DEFAULT 0, fingerprint TEXT NOT NULL)")
-        db.execSQL("CREATE INDEX clips_created ON clips(pinned DESC, created DESC)")
-    }
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
-    fun add(kind: String, title: String, content: String, mime: String = "", path: String = ""): Long {
-        val fingerprint = MessageDigest.getInstance("SHA-256").digest("$kind|$content|$path".toByteArray()).joinToString("") { "%02x".format(it) }
-        readableDatabase.rawQuery("SELECT id FROM clips WHERE fingerprint=? AND created>?", arrayOf(fingerprint, (System.currentTimeMillis()-2500).toString())).use {
-            if (it.moveToFirst()) return it.getLong(0)
-        }
-        val values = ContentValues().apply {
-            put("kind",kind); put("title",title); put("content",content); put("mime",mime)
-            put("file_path",path); put("created",System.currentTimeMillis()); put("pinned",0); put("fingerprint",fingerprint)
-        }
-        return writableDatabase.insert("clips",null,values)
-    }
-    fun all(query: String = "", filter: String = "All"): List<ClipEntry> {
-        val rows = mutableListOf<ClipEntry>()
-        val where = mutableListOf<String>()
-        val args = mutableListOf<String>()
-        if (query.isNotBlank()) { where += "(title LIKE ? OR content LIKE ?)"; args += "%$query%"; args += "%$query%" }
-        if (filter != "All") { where += "kind=?"; args += filter }
-        val sql = "SELECT id,kind,title,content,mime,file_path,created,pinned FROM clips" +
-            (if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ")) +
-            " ORDER BY pinned DESC, created DESC"
-        readableDatabase.rawQuery(sql,args.toTypedArray()).use { c ->
-            while(c.moveToNext()) rows += ClipEntry(c.getLong(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getLong(6),c.getInt(7)==1)
-        }
-        return rows
-    }
-    fun pin(id: Long, value: Boolean) { writableDatabase.execSQL("UPDATE clips SET pinned=? WHERE id=?", arrayOf(if(value) 1 else 0,id)) }
-    fun delete(id: Long) { writableDatabase.delete("clips","id=?", arrayOf(id.toString())) }
-}
+private val Accent = Color(0xFF2DD4BF)
+private val Canvas = Color(0xFF0B1220)
+private val Panel = Color(0xFF121D2D)
+private val Muted = Color(0xFF91A0B5)
+private val Ink = Color(0xFF142033)
 
 class MainActivity : ComponentActivity() {
-    private lateinit var store: ClipStore
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        store = ClipStore(this)
-        handleIncoming(intent)
-        setContent { MaterialTheme(colorScheme = lightColorScheme(primary=Blue, background=Background, surface=Color.White, onSurface=Navy)) { ClipMasterApp(store) } }
-    }
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); handleIncoming(intent) }
-    override fun onResume() { super.onResume(); importClipboard() }
-    private fun handleIncoming(intent: Intent?) {
-        if (intent == null) return
-        try {
-            when (intent.action) {
-                Intent.ACTION_SEND -> {
-                    val uri = if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else @Suppress("DEPRECATION") (intent.getParcelableExtra(Intent.EXTRA_STREAM) as? Uri)
-                    val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-                    if (uri != null) importUri(uri) else if (!text.isNullOrBlank()) store.add(if(text.startsWith("http")) "Link" else "Text", "Shared text", text)
-                }
-                Intent.ACTION_SEND_MULTIPLE -> {
-                    val list = if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) else @Suppress("DEPRECATION") (intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM))
-                    list?.forEach { importUri(it) }
-                }
-            }
-        } catch (_: Exception) {}
-    }
-    private fun importClipboard() {
-        try {
-            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = cm.primaryClip ?: return
-            if (clip.itemCount == 0) return
-            val item = clip.getItemAt(0)
-            val uri = item.uri
-            if (uri != null) importUri(uri)
-            else item.coerceToText(this)?.toString()?.takeIf { it.isNotBlank() }?.let {
-                store.add(if(it.startsWith("http://") || it.startsWith("https://")) "Link" else "Text","Copied text",it)
-            }
-        } catch (_: Exception) {}
-    }
-    private fun importUri(uri: Uri) {
-        try {
-            val mime = contentResolver.getType(uri) ?: "application/octet-stream"
-            val name = contentResolver.query(uri,null,null,null,null)?.use { c ->
-                val ix=c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME); if(ix>=0 && c.moveToFirst()) c.getString(ix) else null
-            } ?: "Shared file"
-            val ext = name.substringAfterLast('.', "")
-            val target = File(filesDir,"clips").apply { mkdirs() }
-            val dest = File(target, "clip_${System.currentTimeMillis()}_${name.replace(Regex("[^A-Za-z0-9._-]"),"_")}")
-            contentResolver.openInputStream(uri)?.use { input -> dest.outputStream().use { input.copyTo(it) } } ?: return
-            val kind = if(mime.startsWith("image/")) "Image" else "File"
-            store.add(kind,name,"",mime,dest.absolutePath)
-        } catch (_: Exception) {}
+        setContent { PocketVmApp(this) }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ClipMasterApp(store: ClipStore) {
-    val context = LocalContext.current
-    var refresh by remember { mutableIntStateOf(0) }
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("All") }
-    var showAdd by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf<String?>(null) }
-    val clipboard = remember { context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
-    val entries = remember(refresh,query,filter) { store.all(query,filter) }
+private fun PocketVmApp(context: Context) {
+    val executor = remember { Executors.newSingleThreadExecutor() }
+    var isoReady by remember { mutableStateOf(File(context.filesDir, "images/windows10.iso").let { it.isFile && it.length() > 1024L * 1024L * 1024L }) }
+    var busy by remember { mutableStateOf(false) }
+    var downloadPercent by remember { mutableIntStateOf(0) }
+    var vmStarted by remember { mutableStateOf(false) }
+    var bootFromDisk by remember { mutableStateOf(context.getSharedPreferences("pocketvm", Context.MODE_PRIVATE).getBoolean("bootFromDisk", false)) }
+    var status by remember { mutableStateOf("Windows 10 virtual machine hali sozlanmagan.") }
+    var ramMb by remember { mutableIntStateOf(2048) }
+    val engine = remember { findX64Engine(context) }
+    val diskFile = remember { File(context.filesDir, "disks/windows10.raw") }
+    var diskGb by remember {
+        mutableIntStateOf(
+            if (diskFile.isFile && diskFile.length() >= 32L * 1024L * 1024L * 1024L)
+                (diskFile.length() / (1024L * 1024L * 1024L)).toInt().coerceIn(32, 128)
+            else 64
+        )
+    }
+    var diskReady by remember { mutableStateOf(diskFile.isFile && diskFile.length() >= 32L * 1024L * 1024L * 1024L) }
 
-    DisposableEffect(clipboard) {
-        val listener = ClipboardManager.OnPrimaryClipChangedListener {
-            try {
-                val clip = clipboard.primaryClip
-                if (clip != null && clip.itemCount > 0) {
-                    val item = clip.getItemAt(0)
-                    item.uri?.let { uri ->
-                        val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-                        val name = "Clipboard attachment"
-                        val file = File(context.filesDir,"clips").apply { mkdirs() }
-                        val dest = File(file,"clip_${System.currentTimeMillis()}")
-                        context.contentResolver.openInputStream(uri)?.use { input -> dest.outputStream().use { input.copyTo(it) } }
-                        store.add(if(mime.startsWith("image/")) "Image" else "File",name,"",mime,dest.absolutePath)
-                        refresh++
-                    } ?: item.coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }?.let {
-                        store.add(if(it.startsWith("http")) "Link" else "Text","Copied text",it); refresh++
-                    }
-                }
-            } catch (_: Exception) {}
+    SideEffect {
+        val activity = context as? ComponentActivity
+        activity?.requestedOrientation = if (vmStarted) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        activity?.window?.let { window ->
+            val controller = WindowInsetsControllerCompat(window, window.decorView)
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (vmStarted) controller.hide(WindowInsetsCompat.Type.systemBars())
+            else controller.show(WindowInsetsCompat.Type.systemBars())
         }
-        clipboard.addPrimaryClipChangedListener(listener)
-        onDispose { clipboard.removePrimaryClipChangedListener(listener) }
     }
 
-    Scaffold(
-        containerColor = Background,
-        floatingActionButton = { FloatingActionButton(onClick={showAdd=true},containerColor=Blue,contentColor=Color.White) { Icon(Icons.Outlined.Add,"Add") } }
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Column(Modifier.fillMaxWidth().background(Color.White).padding(start=20.dp,end=20.dp,top=22.dp,bottom=16.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("ClipMaster",fontSize=27.sp,fontWeight=FontWeight.Bold,color=Navy)
-                        Text("Your personal clipboard",fontSize=13.sp,color=Muted)
+    val isoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            busy = true
+            status = "ISO fayli ilova xotirasiga ko'chirilmoqda..."
+            executor.execute {
+                try {
+                    val target = File(context.filesDir, "images/windows10.iso")
+                    target.parentFile?.mkdirs()
+                    context.contentResolver.openInputStream(uri).use { input ->
+                        requireNotNull(input) { "ISO faylini o'qib bo'lmadi." }
+                        FileOutputStream(target).use { output -> input.copyTo(output, 1024 * 1024) }
                     }
-                    Surface(shape=RoundedCornerShape(14.dp),color=Color(0xFFEEF3FF)) {
-                        Icon(Icons.Outlined.FolderOpen,null,tint=Blue,modifier=Modifier.padding(12.dp).size(22.dp))
+                    android.os.Handler(context.mainLooper).post {
+                        isoReady = true
+                        busy = false
+                        status = "Windows ISO saqlandi. Endi virtual disk yarating."
                     }
-                }
-                Spacer(Modifier.height(18.dp))
-                Row(Modifier.fillMaxWidth().background(Background,RoundedCornerShape(15.dp)).padding(horizontal=13.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Search,null,tint=Muted)
-                    Spacer(Modifier.width(9.dp))
-                    BasicTextField(value=query,onValueChange={query=it},modifier=Modifier.weight(1f),singleLine=true,decorationBox={ inner -> if(query.isEmpty()) Text("Search saved clips...",color=Muted); inner() })
-                }
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    listOf("All","Text","Image","Link","File").forEach { item ->
-                        FilterChip(selected=filter==item,onClick={filter=item},label={Text(item)},shape=RoundedCornerShape(12.dp))
+                } catch (e: Exception) {
+                    android.os.Handler(context.mainLooper).post {
+                        busy = false
+                        status = "ISO import xatosi: ${e.message ?: "noma'lum xato"}"
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
-                Text("${entries.size} saved items",fontWeight=FontWeight.SemiBold,color=Navy)
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick={
-                    val clip=clipboard.primaryClip
-                    if(clip!=null && clip.itemCount>0) {
-                        val value=clip.getItemAt(0).coerceToText(context)?.toString()
-                        if(!value.isNullOrBlank()) { store.add(if(value.startsWith("http")) "Link" else "Text","Saved from clipboard",value); refresh++; message="Saved from clipboard" }
-                        else message="Open the app's Share menu to save images and files."
-                    } else message="Clipboard is empty"
-                }) { Icon(Icons.Outlined.ContentCopy,null); Spacer(Modifier.width(5.dp)); Text("Save clipboard") }
-            }
-            if(entries.isEmpty()) {
-                Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) {
-                    Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.padding(32.dp)) {
-                        Surface(shape=RoundedCornerShape(24.dp),color=Color(0xFFEAF0FF)) { Icon(Icons.Outlined.TextSnippet,null,tint=Blue,modifier=Modifier.padding(20.dp).size(36.dp)) }
-                        Spacer(Modifier.height(14.dp))
-                        Text("Nothing saved yet",fontSize=18.sp,fontWeight=FontWeight.SemiBold,color=Navy)
-                        Spacer(Modifier.height(5.dp))
-                        Text("Copy text or share a photo or file to ClipMaster.",color=Muted)
+        }
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = Accent, background = Canvas, surface = Panel,
+        onPrimary = Ink, onBackground = Color.White, onSurface = Color.White, secondary = Muted
+    )) {
+        Scaffold(containerColor = Canvas, topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("PocketVM", fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                        Text("Windows 10 virtual machine", color = Muted, fontSize = 12.sp)
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Canvas)
+            )
+        }) { padding ->
+            if (vmStarted) {
+                VmDisplayScreen(
+                    onBack = { vmStarted = false },
+                    onStop = {
+                        context.stopService(Intent(context, QemuVmService::class.java))
+                        vmStarted = false
+                    }
+                )
             } else {
-                LazyColumn(contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=100.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    items(entries,key={it.id}) { entry ->
-                        ClipCard(entry,
-                            onCopy={
-                                if(entry.kind=="Text" || entry.kind=="Link") clipboard.setPrimaryClip(ClipData.newPlainText("ClipMaster",entry.content))
-                                else if(entry.filePath.isNotBlank()) {
-                                    val file=File(entry.filePath)
-                                    val uri=androidx.core.content.FileProvider.getUriForFile(context,context.packageName+".provider",file)
-                                    val share=Intent(Intent.ACTION_SEND).apply { type=entry.mime.ifBlank{"*/*"}; putExtra(Intent.EXTRA_STREAM,uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                                    context.startActivity(Intent.createChooser(share,"Share file"))
+            Column(
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Computer, null, tint = Accent, modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Windows 10 x64", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text("QEMU · TCG software emulation", color = Muted, fontSize = 12.sp)
+                            }
+                            Surface(color = Color(0xFF263648), shape = RoundedCornerShape(50)) {
+                                Text("SETUP", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        HorizontalDivider(color = Color(0xFF29384B))
+                        StatusLine("Windows ISO", if (isoReady) "Tayyor" else "Tanlanmagan", isoReady)
+                        StatusLine("Virtual disk", if (diskReady) "Tayyor" else "Yaratilmagan", diskReady)
+                        StatusLine("QEMU x86_64 engine", if (engine != null) "Topildi" else "Hali mavjud emas", engine != null)
+                        Button(
+                            onClick = {
+                                busy = true
+                                downloadPercent = 0
+                                status = "Microsoft serveridan English x64 ISO havolasi olinmoqda..."
+                                executor.execute {
+                                    try {
+                                        val downloaded = MicrosoftIsoDownload.downloadEnglishX64(context) { received, total ->
+                                            val percent = if (total > 0L) ((received * 100L) / total).toInt().coerceIn(0, 100) else 0
+                                            android.os.Handler(context.mainLooper).post {
+                                                downloadPercent = percent
+                                                status = if (total > 0L) {
+                                                    "Windows ISO yuklanmoqda: $percent% (" + (received / (1024L * 1024L)) + " / " + (total / (1024L * 1024L)) + " MB)"
+                                                } else {
+                                                    "Windows ISO yuklanmoqda: " + (received / (1024L * 1024L)) + " MB"
+                                                }
+                                            }
+                                        }
+                                        android.os.Handler(context.mainLooper).post {
+                                            isoReady = downloaded.isFile && downloaded.length() > 1_000_000_000L
+                                            busy = false
+                                            downloadPercent = 100
+                                            status = if (isoReady) "Windows 10 English x64 ISO yuklandi." else "ISO fayli yaroqli emas."
+                                        }
+                                    } catch (e: Exception) {
+                                        android.os.Handler(context.mainLooper).post {
+                                            busy = false
+                                            status = "Windows ISO yuklash xatosi: " + (e.message ?: "noma'lum xato")
+                                        }
+                                    }
                                 }
-                                message="Copied / opened"
                             },
-                            onPin={store.pin(entry.id,!entry.pinned);refresh++},
-                            onDelete={store.delete(entry.id);File(entry.filePath).takeIf{it.exists()}?.delete();refresh++}
+                            enabled = !busy && !isoReady,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink)
+                        ) {
+                            Text(if (busy) "Downloading Windows 10..." else if (isoReady) "Windows 10 ISO ready" else "Download Windows 10 (English x64)")
+                        }
+                        if (busy && downloadPercent > 0) {
+                            LinearProgressIndicator(
+                                progress = { downloadPercent / 100f },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Accent
+                            )
+                            Text("$downloadPercent%", color = Muted, fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = { isoPicker.launch(arrayOf("application/octet-stream", "application/x-iso9660-image", "*/*")) },
+                            enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink)
+                        ) {
+                            Icon(Icons.Default.Folder, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (isoReady) "Windows ISO ni almashtirish" else "Windows 10 ISO tanlash")
+                        }
+                        if (isoReady) Text("ISO: windows10.iso", color = Muted, fontSize = 12.sp)
+                    }
+                }
+
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text("Virtual machine resurslari", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Memory, tint = Accent, contentDescription = null)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("RAM")
+                                Text("$ramMb MB", color = Muted, fontSize = 12.sp)
+                            }
+                        }
+                        Slider(value = ramMb.toFloat(), onValueChange = { ramMb = ((it.toInt() / 256) * 256).coerceIn(2048, 4096) }, valueRange = 2048f..4096f, steps = 7)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Storage, tint = Accent, contentDescription = null)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Virtual disk")
+                                Text("$diskGb GB · RAW sparse image", color = Muted, fontSize = 12.sp)
+                            }
+                        }
+                        Slider(value = diskGb.toFloat(), onValueChange = { diskGb = ((it.toInt() / 8) * 8).coerceIn(32, 128) }, valueRange = 32f..128f, steps = 11, enabled = !diskReady)
+                        OutlinedButton(
+                            onClick = {
+                                busy = true
+                                status = "Virtual disk yaratilmoqda..."
+                                executor.execute {
+                                    try {
+                                        diskFile.parentFile?.mkdirs()
+                                        RandomAccessFile(diskFile, "rw").use { it.setLength(diskGb.toLong() * 1024L * 1024L * 1024L) }
+                                        android.os.Handler(context.mainLooper).post {
+                                            diskReady = true
+                                            busy = false
+                                            status = "Virtual disk yaratildi: $diskGb GB."
+                                        }
+                                    } catch (e: Exception) {
+                                        android.os.Handler(context.mainLooper).post {
+                                            busy = false
+                                            status = "Disk yaratish xatosi: ${e.message ?: "xotira yetarli emas"}"
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !busy && !diskReady, modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (diskReady) "Virtual disk tayyor" else "Virtual disk yaratish") }
+                    }
+                }
+
+                Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Windows o'rnatilgan")
+                                Text("O'rnatishdan keyin diskdan yuklash", color = Muted, fontSize = 11.sp)
+                            }
+                            Switch(checked = bootFromDisk, onCheckedChange = {
+                                bootFromDisk = it
+                                context.getSharedPreferences("pocketvm", Context.MODE_PRIVATE).edit().putBoolean("bootFromDisk", it).apply()
+                            })
+                        }
+                        Text("VM holati", fontWeight = FontWeight.Bold)
+                        Text(status, color = Muted, fontSize = 13.sp)
+                        Button(
+                            onClick = {
+                                when {
+                                    !isoReady && !bootFromDisk -> status = "Avval Windows 10 ISO faylini tanlang."
+                                    !diskReady -> status = "Avval virtual disk yarating."
+                                    engine == null -> status = "QEMU x86_64 Android engine APK ichida topilmadi."
+                                    else -> {
+                                        try {
+                                            val startIntent = Intent(context, QemuVmService::class.java).apply {
+                                                putExtra(QemuVmService.EXTRA_ISO, File(context.filesDir, "images/windows10.iso").absolutePath)
+                                                putExtra(QemuVmService.EXTRA_DISK, diskFile.absolutePath)
+                                                putExtra(QemuVmService.EXTRA_RAM_MB, ramMb)
+                                                putExtra(QemuVmService.EXTRA_BOOT_FROM_DISK, bootFromDisk)
+                                            }
+                                            context.startForegroundService(startIntent)
+                                            vmStarted = true
+                                            status = "Windows 10 VM ishga tushirilmoqda."
+                                        } catch (error: Exception) {
+                                            status = "VM ishga tushirish xatosi: ${error.message ?: "noma'lum xato"}"
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Ink)
+                        ) {
+                            Icon(Icons.Default.PowerSettingsNew, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Windows 10 ni ishga tushirish")
+                        }
+                        Text(
+                            "Windows x64 TCG emulyatsiyasi sekin bo'lishi mumkin. Avval ISO orqali o'rnating, keyin diskdan yuklash rejimini yoqing.",
+                            color = Muted, fontSize = 11.sp
                         )
                     }
                 }
+                Text("PocketVM · Rootless · Local storage · No cloud", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
             }
         }
     }
-    if(showAdd) AlertDialog(
-        onDismissRequest={showAdd=false},title={Text("Save a text")},
-        text={ OutlinedTextField(value=draft,onValueChange={draft=it},label={Text("Text or link")},minLines=3) },
-        confirmButton={ TextButton(onClick={ if(draft.isNotBlank()){store.add(if(draft.startsWith("http")) "Link" else "Text","Added manually",draft.trim());refresh++;draft="";showAdd=false} }) { Text("Save") } },
-        dismissButton={ TextButton(onClick={showAdd=false}) { Text("Cancel") } }
-    )
-    message?.let { AlertDialog(onDismissRequest={message=null},title={Text("ClipMaster")},text={Text(it)},confirmButton={TextButton(onClick={message=null}){Text("OK")}}) }
+    DisposableEffect(Unit) { onDispose { executor.shutdown() } }
 }
 
 @Composable
-private fun ClipCard(entry: ClipEntry,onCopy:()->Unit,onPin:()->Unit,onDelete:()->Unit) {
-    val context= LocalContext.current
-    Card(shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color.White),elevation=CardDefaults.cardElevation(defaultElevation=1.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                Surface(shape=RoundedCornerShape(9.dp),color=Color(0xFFEEF3FF)) {
-                    val icon=when(entry.kind) { "Image"->Icons.Outlined.Image; "Link"->Icons.Outlined.Link; "File"->Icons.Outlined.Description; else->Icons.Outlined.TextSnippet }
-                    Icon(icon,null,tint=Blue,modifier=Modifier.padding(8.dp).size(18.dp))
-                }
-                Spacer(Modifier.width(9.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(entry.title,maxLines=1,overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold,color=Navy)
-                    Text(DateUtils.getRelativeTimeSpanString(entry.created).toString(),fontSize=11.sp,color=Muted)
-                }
-                if(entry.pinned) Icon(Icons.Outlined.PushPin,null,tint=Blue,modifier=Modifier.size(17.dp))
-            }
-            Spacer(Modifier.height(10.dp))
-            if(entry.kind=="Image" && entry.filePath.isNotBlank()) {
-                val bitmap=remember(entry.filePath) { BitmapFactory.decodeFile(entry.filePath) }
-                if(bitmap!=null) Image(bitmap.asImageBitmap(),contentDescription=entry.title,modifier=Modifier.fillMaxWidth().heightIn(max=210.dp))
-                else Text("Image saved",color=Muted)
-            } else if(entry.kind=="File") {
-                Text(entry.title,color=Muted,maxLines=2,overflow=TextOverflow.Ellipsis)
-            } else {
-                Text(entry.content,color=Navy,maxLines=5,overflow=TextOverflow.Ellipsis,fontSize=14.sp)
-            }
-            Spacer(Modifier.height(9.dp))
-            Row(horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-                TextButton(onClick=onCopy) { Icon(Icons.Outlined.ContentCopy,null); Spacer(Modifier.width(4.dp)); Text(if(entry.kind=="Text"||entry.kind=="Link") "Copy" else "Share") }
-                TextButton(onClick=onPin) { Icon(Icons.Outlined.PushPin,null); Text(if(entry.pinned) "Unpin" else "Pin") }
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick=onDelete) { Icon(Icons.Outlined.DeleteOutline,"Delete",tint=Muted) }
-            }
-        }
+private fun StatusLine(label: String, value: String, ready: Boolean) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), color = Muted, fontSize = 13.sp)
+        Text(value, color = if (ready) Accent else Color(0xFFFFC36B), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
+}
+
+private fun findX64Engine(context: Context): File? {
+    val candidates = listOf(
+        File(context.applicationInfo.nativeLibraryDir, "libqemu-system-x86_64.so"),
+        File(context.filesDir, "bin/qemu-system-x86_64")
+    )
+    return candidates.firstOrNull { it.isFile && it.canExecute() }
 }

@@ -1,8 +1,8 @@
-name: ClipMaster Android Build
+name: PocketVM Android Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, windows10-foundation]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -34,9 +34,9 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - name: Verify APK
         run: test -s app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload ClipMaster APK
+      - name: Upload PocketVM APK
         uses: actions/upload-artifact@v4
         with:
-          name: clipmaster-debug-apk
+          name: pocketvm-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

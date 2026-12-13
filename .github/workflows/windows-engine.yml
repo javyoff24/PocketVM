@@ -83,6 +83,12 @@ jobs:
         with:
           gradle-version: "8.13"
 
+      - name: Cache stable debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: pocketvm-windows-debug-signing-v1
+
       - name: Build PocketVM APK with QEMU
         run: gradle --no-daemon :app:assembleDebug
 

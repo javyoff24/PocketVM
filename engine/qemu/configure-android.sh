@@ -6,6 +6,8 @@ set -euo pipefail
 QEMU_VERSION="11.1.4"
 QEMU_SHA256="2ec793f6eb71425797906837e05f7539df2ba580810d5bcfcbb06f2dc9b07458"
 API="${ANDROID_API:-26}"
+# Build both the existing AArch64 guest and the Windows x86_64 guest.
+QEMU_TARGETS="${QEMU_TARGETS:-aarch64-softmmu,x86_64-softmmu}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WORK_DIR="${ROOT_DIR}/engine/qemu/work/android-qemu"
 PREFIX="${ROOT_DIR}/engine/qemu/out/android-arm64"
@@ -288,7 +290,7 @@ cd "${BUILD_DIR}"
   --cross-prefix= \
   --cc="${CC_BIN}" \
   --host-cc="${HOST_CC_BIN}" \
-  --target-list="aarch64-softmmu" \
+  --target-list="${QEMU_TARGETS}" \
   --disable-download \
   --disable-kvm \
   --disable-hvf \

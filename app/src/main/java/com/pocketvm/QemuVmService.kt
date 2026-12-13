@@ -72,7 +72,7 @@ class QemuVmService : Service() {
             "-machine", "q35,accel=tcg",
             "-cpu", "max",
             "-smp", "2",
-            "-m", ramMb.coerceIn(1024, 4096).toString(),
+            "-m", ramMb.coerceIn(2048, 4096).toString(),
             "-L", firmwareDir.absolutePath,
             "-display", "none",
             "-vnc", "127.0.0.1:0",

@@ -51,6 +51,7 @@ private fun PocketVmApp(context: Context) {
     var isoReady by remember { mutableStateOf(File(context.filesDir, "images/windows10.iso").exists()) }
     var busy by remember { mutableStateOf(false) }
     var vmStarted by remember { mutableStateOf(false) }
+    var bootFromDisk by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Windows 10 virtual machine hali sozlanmagan.") }
     var ramMb by remember { mutableIntStateOf(2048) }
     var diskGb by remember { mutableIntStateOf(64) }
@@ -192,12 +193,19 @@ private fun PocketVmApp(context: Context) {
 
                 Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Windows o'rnatilgan")
+                                Text("O'rnatishdan keyin diskdan yuklash", color = Muted, fontSize = 11.sp)
+                            }
+                            Switch(checked = bootFromDisk, onCheckedChange = { bootFromDisk = it })
+                        }
                         Text("VM holati", fontWeight = FontWeight.Bold)
                         Text(status, color = Muted, fontSize = 13.sp)
                         Button(
                             onClick = {
                                 when {
-                                    !isoReady -> status = "Avval Windows 10 ISO faylini tanlang."
+                                    !isoReady && !bootFromDisk -> status = "Avval Windows 10 ISO faylini tanlang."
                                     !diskReady -> status = "Avval virtual disk yarating."
                                     engine == null -> status = "QEMU x86_64 Android engine APK ichida topilmadi."
                                     else -> {
@@ -206,6 +214,7 @@ private fun PocketVmApp(context: Context) {
                                                 putExtra(QemuVmService.EXTRA_ISO, File(context.filesDir, "images/windows10.iso").absolutePath)
                                                 putExtra(QemuVmService.EXTRA_DISK, diskFile.absolutePath)
                                                 putExtra(QemuVmService.EXTRA_RAM_MB, ramMb)
+                                                putExtra(QemuVmService.EXTRA_BOOT_FROM_DISK, bootFromDisk)
                                             }
                                             context.startForegroundService(startIntent)
                                             vmStarted = true

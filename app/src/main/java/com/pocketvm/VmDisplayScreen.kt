@@ -1,7 +1,6 @@
 package com.pocketvm
 
 import android.graphics.Bitmap
-import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -11,12 +10,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.nativeKeyEvent
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -106,27 +101,7 @@ fun VmDisplayScreen(onBack: () -> Unit, onStop: () -> Unit) {
                             onDragCancel = { client.sendPointer(0, 0, 0) }
                         )
                     }
-                    .onPreviewKeyEvent { event ->
-                        val native = event.nativeKeyEvent
-                        val keyCode = native.keyCode
-                        val keysym = when (keyCode) {
-                            AndroidKeyEvent.KEYCODE_ENTER -> 0xff0d
-                            AndroidKeyEvent.KEYCODE_BACKSPACE -> 0xff08
-                            AndroidKeyEvent.KEYCODE_TAB -> 0xff09
-                            AndroidKeyEvent.KEYCODE_ESCAPE -> 0xff1b
-                            AndroidKeyEvent.KEYCODE_DPAD_LEFT -> 0xff51
-                            AndroidKeyEvent.KEYCODE_DPAD_UP -> 0xff52
-                            AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> 0xff53
-                            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> 0xff54
-                            AndroidKeyEvent.KEYCODE_DELETE -> 0xffff
-                            else -> native.unicodeChar
-                        }
-                        if (keysym > 0) {
-                            client.sendKey(keysym, event.type == KeyEventType.KeyDown)
-                            true
-                        } else false
-                    }
-                    .focusable()
+        .focusable()
             )
             Text("Ekranga teging — sichqoncha · Uzoq bosish — o'ng tugma · Jismoniy klaviatura qo'llab-quvvatlanadi", color = Color(0xFF91A0B5), fontSize = 11.sp)
         }

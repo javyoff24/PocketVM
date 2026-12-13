@@ -31,12 +31,24 @@ class VncClient(
 
     fun connect() {
         Thread({
-            try {
-                runClient()
-            } catch (error: Exception) {
-                if (!closed.get()) {
-                    mainHandler.post { onFailure(error.message ?: "VNC ulanish xatosi") }
+            var lastError: Exception? = null
+            repeat(20) {
+                if (closed.get()) return@Thread
+                try {
+                    runClient()
+                    return@Thread
+                } catch (error: Exception) {
+                    lastError = error
+                    try { socket?.close() } catch (_: Exception) { }
+                    socket = null
+                    output = null
+                    if (!closed.get()) {
+                        try { Thread.sleep(1000) } catch (_: InterruptedException) { return@Thread }
+                    }
                 }
+            }
+            if (!closed.get()) {
+                mainHandler.post { onFailure(lastError?.message ?: "VNC serverga ulanib bo'lmadi") }
             }
         }, "PocketVM-VNC").start()
     }
